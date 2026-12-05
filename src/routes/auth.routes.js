@@ -6,9 +6,35 @@ const { kv } = require('../store/kvClient');
 const env = require('../config/env');
 const mailer = require('../services/mailer');
 const { sanitize, isValidEmail } = require('../utils/sanitize');
-const { readUsers, writeUsers, readMembers, writeMembers } = require('../store/jsonStore');
+const { HttpError, sendError } = require('../utils/errors');
+const { toPublicUser, nextId } = require('../utils/records');
+const { readUsers, updateData } = require('../store/jsonStore');
 
 const router = express.Router();
+
+const INVALID_LOGIN_MESSAGE = 'Invalid email or password';
+const isNonEmptyString = v => typeof v === 'string' && v.trim() !== '';
+
+// Compared against when the email is unknown, so a login attempt takes about
+// as long whether or not the account exists (no timing-based enumeration).
+let dummyHashPromise;
+const dummyHash = () => (dummyHashPromise ||= bcrypt.hash('taskflow-timing-equalizer', env.SALT_ROUNDS));
+
+// New session ID on every login/registration (prevents session fixation),
+// then store the identity on the fresh session.
+function startSession(req, user) {
+    return new Promise((resolve, reject) => {
+        req.session.regenerate(err => {
+            if (err) return reject(err);
+            req.session.userId      = user.id;
+            req.session.userName    = user.name;
+            req.session.userEmail   = user.email;
+            req.session.userRole    = user.role;
+            req.session.userCreated = user.createdAt;
+            resolve();
+        });
+    });
+}
 
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -21,76 +47,74 @@ const authLimiter = rateLimit({
 router.post('/register', authLimiter, async (req, res) => {
     try {
         const { name, email, password, securityQuestion, securityAnswer } = req.body;
-        if (!name || !name.trim())            return res.status(400).json({ success: false, message: 'Name is required' });
-        if (!email || !isValidEmail(email))   return res.status(400).json({ success: false, message: 'Valid email is required' });
-        if (!password || password.length < 6) return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
-        if (!securityQuestion || !securityQuestion.trim()) return res.status(400).json({ success: false, message: 'Please choose a security question' });
-        if (!securityAnswer   || !securityAnswer.trim())   return res.status(400).json({ success: false, message: 'Please answer your security question' });
+        if (!isNonEmptyString(name))                              return res.status(400).json({ success: false, message: 'Name is required' });
+        if (typeof email !== 'string' || !isValidEmail(email))    return res.status(400).json({ success: false, message: 'Valid email is required' });
+        if (typeof password !== 'string' || password.length < 6) return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
+        if (!isNonEmptyString(securityQuestion)) return res.status(400).json({ success: false, message: 'Please choose a security question' });
+        if (!isNonEmptyString(securityAnswer))   return res.status(400).json({ success: false, message: 'Please answer your security question' });
 
-        const users      = await readUsers();
         const emailLower = email.toLowerCase().trim();
-        if (users.some(u => u.email === emailLower))
-            return res.status(409).json({ success: false, message: 'An account with this email already exists' });
+        const DUPLICATE  = 'An account with this email already exists';
+        // Cheap early exit before hashing; re-checked atomically below.
+        if ((await readUsers()).some(u => u.email === emailLower)) return res.status(409).json({ success: false, message: DUPLICATE });
 
         const hash       = await bcrypt.hash(password, env.SALT_ROUNDS);
         const answerHash = await bcrypt.hash(securityAnswer.trim().toLowerCase(), env.SALT_ROUNDS);
-        const user = {
-            id: Date.now(), name: sanitize(name.trim()), email: emailLower,
-            password: hash, securityQuestion: sanitize(securityQuestion.trim()),
-            securityAnswer: answerHash,
-            role: users.length === 0 ? 'admin' : 'member',
-            createdAt: new Date().toISOString()
-        };
-        users.push(user);
-        await writeUsers(users);
+        const cleanName  = sanitize(name.trim());
+        const user = await updateData(d => {
+            if (d.users.some(u => u.email === emailLower)) throw new HttpError(409, DUPLICATE);
+            const newUser = {
+                id: nextId(d.users), name: cleanName, email: emailLower,
+                password: hash, securityQuestion: sanitize(securityQuestion.trim()),
+                securityAnswer: answerHash,
+                // Decided inside the atomic update: exactly one first admin.
+                role: d.users.length === 0 ? 'admin' : 'member',
+                createdAt: new Date().toISOString(),
+            };
+            const hasMember = d.members.some(m => m.name.toLowerCase().trim() === cleanName.toLowerCase());
+            const members   = hasMember ? d.members : [...d.members, { id: nextId(d.members), name: cleanName }];
+            return { data: { ...d, users: [...d.users, newUser], members }, result: newUser };
+        });
 
-        const members = await readMembers();
-        if (!members.some(m => m.name.toLowerCase().trim() === user.name.toLowerCase().trim())) {
-            members.push({ id: Date.now() + 1, name: user.name });
-            await writeMembers(members);
-        }
-
-        req.session.userId    = user.id;
-        req.session.userName  = user.name;
-        req.session.userEmail = user.email;
-        req.session.userRole  = user.role;
-
-        res.status(201).json({ success: true, user: { id: user.id, name: user.name, email: user.email, role: user.role, createdAt: user.createdAt } });
-    } catch (err) {
-        console.error('Register error:', err);
-        res.status(500).json({ success: false, message: 'Registration failed' });
-    }
+        await startSession(req, user);
+        res.status(201).json({ success: true, user: toPublicUser(user) });
+    } catch (err) { sendError(res, err, 'Registration failed'); }
 });
 
 router.post('/login', authLimiter, async (req, res) => {
     try {
         const { email, password } = req.body;
-        if (!email || !password) return res.status(400).json({ success: false, message: 'Email and password are required' });
-        const users      = await readUsers();
+        if (!isNonEmptyString(email) || typeof password !== 'string' || !password)
+            return res.status(400).json({ success: false, message: 'Email and password are required' });
         const emailLower = email.toLowerCase().trim();
-        const user       = users.find(u => u.email === emailLower);
-        if (!user) return res.status(401).json({ success: false, message: 'No account found with this email' });
-        const match = await bcrypt.compare(password, user.password);
-        if (!match) return res.status(401).json({ success: false, message: 'Incorrect password' });
-        req.session.userId      = user.id;
-        req.session.userName    = user.name;
-        req.session.userEmail   = user.email;
-        req.session.userRole    = user.role;
-        req.session.userCreated = user.createdAt;
-        res.json({ success: true, user: { id: user.id, name: user.name, email: user.email, role: user.role, createdAt: user.createdAt } });
-    } catch (err) {
-        res.status(500).json({ success: false, message: 'Login failed' });
-    }
+        const user  = (await readUsers()).find(u => u.email === emailLower);
+        const match = await bcrypt.compare(password, user ? user.password : await dummyHash());
+        // Same status and message for "no such email" and "wrong password".
+        if (!user || !match) return res.status(401).json({ success: false, message: INVALID_LOGIN_MESSAGE });
+        await startSession(req, user);
+        res.json({ success: true, user: toPublicUser(user) });
+    } catch (err) { sendError(res, err, 'Login failed'); }
 });
 
-router.post('/logout', (req, res) => { req.session.destroy(); res.json({ success: true }); });
+router.post('/logout', (req, res) => {
+    req.session.destroy(err => {
+        if (err) return sendError(res, err, 'Logout failed');
+        res.json({ success: true });
+    });
+});
 
-router.get('/me', (req, res) => {
-    if (req.session && req.session.userId) {
-        res.json({ authenticated: true, user: { id: req.session.userId, name: req.session.userName, email: req.session.userEmail, role: req.session.userRole, createdAt: req.session.userCreated } });
-    } else {
-        res.json({ authenticated: false });
-    }
+// Reflects the user's CURRENT record, so a deleted user is logged out and a
+// role change shows up immediately in the UI.
+router.get('/me', async (req, res) => {
+    if (!req.session || !req.session.userId) return res.json({ authenticated: false });
+    try {
+        const user = (await readUsers()).find(u => u.id === req.session.userId);
+        if (!user) {
+            req.session.destroy(() => {});
+            return res.json({ authenticated: false });
+        }
+        res.json({ authenticated: true, user: toPublicUser(user) });
+    } catch (err) { sendError(res, err, 'Could not check your session'); }
 });
 
 // ─── Forgot Password ──────────────────────────────────────────────────────────
@@ -217,16 +241,19 @@ router.post('/forgot-password/reset', authLimiter, async (req, res) => {
             return res.status(400).json({ success: false, message: 'Missing token or new password.' });
         if (newPassword.length < 6)  return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
         // GETDEL reads and consumes the token atomically, so a link can't be used twice.
+        const INVALID_LINK = 'This reset link is invalid or has expired. Please request a new one.';
         const entry = await kv.getdel(resetTokenKey(token));
-        const users = entry ? await readUsers() : [];
-        const idx   = entry ? users.findIndex(u => u.id === entry.userId) : -1;
-        if (idx === -1 || entry.pwd !== passwordFingerprint(users[idx].password))
-            return res.status(400).json({ success: false, message: 'This reset link is invalid or has expired. Please request a new one.' });
-        users[idx].password = await bcrypt.hash(newPassword, env.SALT_ROUNDS);
-        await writeUsers(users);
-        await kv.del(sqFailuresKey(users[idx].email));
+        if (!entry) return res.status(400).json({ success: false, message: INVALID_LINK });
+        const password = await bcrypt.hash(newPassword, env.SALT_ROUNDS);
+        const user = await updateData(d => {
+            const existing = d.users.find(u => u.id === entry.userId);
+            if (!existing || entry.pwd !== passwordFingerprint(existing.password)) throw new HttpError(400, INVALID_LINK);
+            const updated = { ...existing, password };
+            return { data: { ...d, users: d.users.map(u => (u.id === updated.id ? updated : u)) }, result: updated };
+        });
+        await kv.del(sqFailuresKey(user.email));
         res.json({ success: true });
-    } catch (err) { res.status(500).json({ success: false, message: 'Something went wrong.' }); }
+    } catch (err) { sendError(res, err, 'Something went wrong.'); }
 });
 
 module.exports = router;

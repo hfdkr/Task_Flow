@@ -8,7 +8,8 @@ async function init() {
         await renderDashboard();
         await renderTasks();
     } catch (err) {
-        showError('Failed to load data. Is the server running?');
+        if (err && err.message === 'Session expired') return; // login screen already shown
+        showError(`Failed to load data: ${(err && err.message) || 'unknown error'}`);
     }
 }
 

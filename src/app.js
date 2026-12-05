@@ -5,6 +5,9 @@ const session = require('express-session');
 const helmet = require('helmet');
 const env = require('./config/env');
 const KVSessionStore = require('./store/kvSessionStore');
+const { kv, storageInfo } = require('./store/kvClient');
+const { apiNotFound, errorHandler } = require('./middleware/errorHandler');
+const { safeErrorMessage } = require('./utils/errors');
 
 const authRoutes = require('./routes/auth.routes');
 const taskRoutes = require('./routes/tasks.routes');
@@ -14,6 +17,7 @@ const accountRoutes = require('./routes/account.routes');
 const adminRoutes = require('./routes/admin.routes');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+const HEALTH_TIMEOUT_MS = 3000;
 
 function createApp() {
     const app = express();
@@ -24,6 +28,13 @@ function createApp() {
 
     app.use(helmet({ contentSecurityPolicy: false }));
     app.use(cors({ origin: true, credentials: true }));
+
+    // Registered BEFORE the session middleware: neither the health check
+    // nor the public page/assets need a session, so they keep working (and
+    // the page can show a proper error) even while Redis is unreachable.
+    app.get('/api/health', healthCheck);
+    app.use(express.static(PUBLIC_DIR));
+
     app.use(express.json());
     app.use(session({
         store: new KVSessionStore(),
@@ -38,8 +49,6 @@ function createApp() {
         },
     }));
 
-    app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
-
     app.use('/api', authRoutes);
     app.use('/api/tasks', taskRoutes);
     app.use('/api/projects', projectRoutes);
@@ -47,9 +56,31 @@ function createApp() {
     app.use('/api/account', accountRoutes);
     app.use('/api/admin', adminRoutes);
 
-    app.use(express.static(PUBLIC_DIR));
+    app.use('/api', apiNotFound);
+    app.use(errorHandler);
 
     return app;
+}
+
+/**
+ * Real connectivity check: PINGs the store with a time limit.
+ * Response: { status: 'ok'|'error', storage: 'redis'|'file'|'unavailable' } —
+ * never env var names, values or error details. 503 when the store fails.
+ */
+async function healthCheck(req, res) {
+    let timer;
+    const ping = Promise.resolve().then(() => kv.ping());
+    const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Storage ping timed out')), HEALTH_TIMEOUT_MS); });
+    ping.catch(() => {}); // a late failure after the timeout must not become an unhandled rejection
+    try {
+        await Promise.race([ping, timeout]);
+        res.status(200).json({ status: 'ok', storage: storageInfo.backend });
+    } catch (err) {
+        console.error('[TaskFlow] Health check failed:', safeErrorMessage(err));
+        res.status(503).json({ status: 'error', storage: storageInfo.backend });
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 module.exports = createApp;

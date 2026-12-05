@@ -6,6 +6,13 @@ async function checkAuth() {
     try {
         const res = await fetch(`${API}/me`, { credentials: 'include' });
         const data = await res.json();
+        if (!res.ok) {
+            // Server reachable but failing (e.g. storage outage): say so,
+            // rather than "cannot reach the server".
+            showLogin();
+            showError(data.message || 'The server is having trouble right now. Please try again shortly.');
+            return;
+        }
         if (data.authenticated) { currentUser = data.user; showApp(); }
         else showLogin();
     } catch {

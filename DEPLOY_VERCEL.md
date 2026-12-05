@@ -41,7 +41,11 @@ Nothing about the app's features, routes, or frontend changed — only how data 
    Trigger a deploy (push to your connected branch, or click Deploy in the dashboard). Vercel installs dependencies and deploys `api/index.js` as the function serving the whole app, with `public/` served alongside it.
 
 6. **Verify**
-   Visit `https://<your-project>.vercel.app/api/health` → should return `{"status":"ok"}`. Then open the site itself and register/log in — data should now persist across page reloads and repeated visits.
+   Visit `https://<your-project>.vercel.app/api/health` → should return `{"status":"ok","storage":"redis"}`. The endpoint actually PINGs Redis (3 s limit), so `503` with `"storage":"redis"` means the vars are found but Redis is unreachable or rejecting the token.
+   If it returns `503` / `"storage":"unavailable"`, the deployment can't see the Redis env vars. On Vercel the app deliberately refuses to fall back to `/tmp` (that would give every function instance its own throwaway copy of your users and sessions). Check:
+   - the Upstash integration is connected to the **Production** environment (not only Preview/Development);
+   - you **redeployed after** connecting it — env vars only reach deployments built after they exist;
+   - the var names end in `KV_REST_API_URL` + `KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`. Any custom prefix (e.g. `STORAGE_KV_REST_API_URL`) is detected automatically, as long as the URL and token share the same prefix. The Runtime Logs list the Redis-related var *names* found (never values). Then open the site itself and register/log in — data should now persist across page reloads and repeated visits.
 
 ### Local development (unchanged)
 
