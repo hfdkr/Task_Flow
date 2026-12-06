@@ -14,6 +14,7 @@ async function checkAuth() {
             return;
         }
         if (data.authenticated) { currentUser = data.user; showApp(); }
+        else if (data.reason === 'ACCOUNT_REMOVED') endSession(data.message);
         else showLogin();
     } catch {
         showLogin();
@@ -31,7 +32,70 @@ function showApp() {
     loginScreen.classList.add('hidden');
     appEl.classList.remove('hidden');
     updateUserUI();
+    startSessionWatch();
     init();
+}
+
+// ─── Session watch ────────────────────────────────────────────────────────────
+// Every API call already handles a 401 (api.js). This also catches tabs that
+// are just sitting open: it re-checks /api/me periodically and whenever the
+// tab becomes visible again, so a deleted user is signed out with an
+// explanation and a role change is reflected without a reload.
+const SESSION_WATCH_INTERVAL_MS = 60 * 1000;
+const ACCOUNT_REMOVED_MESSAGE = 'Your account has been deleted or access has been revoked.';
+let sessionWatchTimer = null;
+
+function startSessionWatch() {
+    stopSessionWatch();
+    sessionWatchTimer = setInterval(checkSessionStillValid, SESSION_WATCH_INTERVAL_MS);
+}
+
+function stopSessionWatch() {
+    if (sessionWatchTimer) clearInterval(sessionWatchTimer);
+    sessionWatchTimer = null;
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && currentUser) checkSessionStillValid();
+});
+
+async function checkSessionStillValid() {
+    if (!currentUser) return;
+    let data;
+    try {
+        const res = await fetch(`${API}/me`, { credentials: 'include' });
+        if (!res.ok) return; // server/storage trouble: not proof the session ended; retry next tick
+        data = await res.json();
+    } catch {
+        return; // offline or unreachable: keep the user where they are and retry next tick
+    }
+    if (!data.authenticated) {
+        endSession(data.reason === 'ACCOUNT_REMOVED' ? (data.message || ACCOUNT_REMOVED_MESSAGE) : 'Your session has ended. Please sign in again.');
+        return;
+    }
+    const before = currentUser;
+    currentUser = data.user;
+    if (before.role !== data.user.role) await applyRoleChange();
+    else if (before.name !== data.user.name || before.email !== data.user.email) updateUserUI();
+}
+
+/** Re-render everything whose controls depend on the role. */
+async function applyRoleChange() {
+    updateUserUI();
+    const settingsOpen = document.getElementById('view-settings')?.classList.contains('active');
+    if (settingsOpen && !isAdmin()) switchView('dashboard');
+    closeTaskModal();
+    try { await renderMembersPanel(); await renderProjectsPanel(); await renderTasks(); }
+    catch (err) { if (err && err.message !== 'Session expired') showError('Your permissions changed. Please reload the page.'); }
+}
+
+/** Return to the sign-in screen and explain why (deleted account, expired session). */
+function endSession(message) {
+    stopSessionWatch();
+    currentUser = null;
+    document.querySelectorAll('#task-modal, #danger-modal, #account-modal').forEach(m => m.classList.add('hidden'));
+    showLogin();
+    if (message) setAuthError('signin', message);
 }
 
 function updateUserUI() {
@@ -46,7 +110,10 @@ function updateUserUI() {
     const emailEl = document.getElementById('user-email');
     if (emailEl) emailEl.textContent = currentUser.email;
     const badge = document.getElementById('user-role-badge');
-    if (badge) badge.style.display = isAdmin() ? 'block' : 'none';
+    if (badge) {
+        badge.textContent = roleLabel(currentUser.role);
+        badge.style.display = canEdit() ? 'block' : 'none';
+    }
     const navSettings    = document.getElementById('nav-settings');
     const mobNavSettings = document.getElementById('mob-nav-settings');
     if (isAdmin()) {
@@ -120,6 +187,7 @@ async function handleSignUp() {
 
 async function logout() {
     await fetch(`${API}/logout`, { method: 'POST', credentials: 'include' });
+    stopSessionWatch();
     currentUser = null;
     showLogin();
 }

@@ -144,8 +144,12 @@ function showError(msg) {
 }
 function hideError() { errorBanner.style.display = 'none'; }
 
-// ─── isAdmin helper ───────────────────────────────────────────────────────────
+// ─── Role helpers (UI only — the server enforces every permission) ───────────
+// admin: everything · edit: create/edit tasks + create projects · member: read-only
+const ROLE_LABELS = { admin: 'Admin', edit: 'Edit', member: 'Member' };
 function isAdmin() { return currentUser?.role === 'admin'; }
+function canEdit() { return currentUser?.role === 'admin' || currentUser?.role === 'edit'; }
+function roleLabel(role) { return ROLE_LABELS[role] || 'Member'; }
 
 // ─── Auth Tab Switcher ────────────────────────────────────────────────────────
 function switchAuthTab(tab) {

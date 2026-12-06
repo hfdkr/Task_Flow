@@ -151,6 +151,21 @@
         .chart-card-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
         .chart-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
         .chart-canvas-wrap { position: relative; width: 100%; }
+
+        /* Activity Trend period controls (reuse the .view-switch segmented look) */
+        .trend-head { flex-wrap: wrap; }
+        .trend-range-switch { flex: 0 0 auto; }
+        .trend-range-switch button { padding: 6px 12px; min-width: 0; font-size: 12px; }
+        .trend-custom { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 12px; }
+        .trend-custom[hidden], .trend-empty[hidden], .trend-note[hidden] { display: none; }
+        .trend-date-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
+        .trend-date-field .tf-input { padding: 7px 10px; font-size: 13px; border-radius: 10px; }
+        .trend-apply { background: var(--brand); color: white; border: none; border-radius: 10px; padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+        .trend-apply:hover { filter: brightness(1.06); }
+        .trend-error { font-size: 12px; color: var(--status-danger); margin: 0 0 8px; }
+        .trend-error:empty { display: none; }
+        .trend-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--text-muted); pointer-events: none; }
+        .trend-note { font-size: 12px; color: var(--text-muted); margin-top: 10px; }
         .chart-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); margin-top: 14px; }
         .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
         .chart-legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
@@ -708,15 +723,29 @@
 
                 <!-- Trend chart -->
                 <div class="stat-card fade-up mb-5">
-                    <div class="chart-card-head">
+                    <div class="chart-card-head trend-head">
                         <div>
                             <div class="chart-card-title">Activity Trend</div>
-                            <div class="chart-card-sub">Tasks created vs. completed — last 14 days</div>
+                            <div class="chart-card-sub" id="trend-subtitle">Tasks created vs. completed</div>
+                        </div>
+                        <div class="view-switch trend-range-switch" role="group" aria-label="Activity Trend period">
+                            <button type="button" data-trend-preset="7d" aria-pressed="false" onclick="setTrendPreset('7d')" title="Last 7 days">7D</button>
+                            <button type="button" data-trend-preset="30d" aria-pressed="true" class="active" onclick="setTrendPreset('30d')" title="Last 30 days">30D</button>
+                            <button type="button" data-trend-preset="90d" aria-pressed="false" onclick="setTrendPreset('90d')" title="Last 90 days">90D</button>
+                            <button type="button" data-trend-preset="custom" aria-pressed="false" onclick="setTrendPreset('custom')" title="Custom date range">Custom</button>
                         </div>
                     </div>
-                    <div class="chart-canvas-wrap" style="height:220px">
-                        <canvas id="trend-chart"></canvas>
+                    <div id="trend-custom" class="trend-custom" hidden>
+                        <label class="trend-date-field">From <input type="date" id="trend-start" class="tf-input"></label>
+                        <label class="trend-date-field">To <input type="date" id="trend-end" class="tf-input"></label>
+                        <button type="button" class="trend-apply" onclick="applyCustomTrendRange()">Apply</button>
                     </div>
+                    <p id="trend-error" class="trend-error" role="alert"></p>
+                    <div class="chart-canvas-wrap" style="height:220px">
+                        <canvas id="trend-chart" aria-label="Activity trend chart" role="img"></canvas>
+                        <div id="trend-empty" class="trend-empty" hidden>No activity in this period</div>
+                    </div>
+                    <p id="trend-note" class="trend-note" hidden></p>
                 </div>
 
                 <!-- Status / Priority / Member load -->
@@ -1132,6 +1161,7 @@
 <script src="js/api.js"></script>
 <script src="js/members-projects.js"></script>
 <script src="js/tasks.js"></script>
+<script src="js/activity-trend.js"></script>
 <script src="js/dashboard.js"></script>
 <script src="js/admin-account.js"></script>
 <script src="js/main.js"></script>

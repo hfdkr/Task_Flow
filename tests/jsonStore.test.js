@@ -1,4 +1,4 @@
-process.env.NODE_ENV = 'test'; // must be set before the store loads, to silence the local-dev notice
+require('./isolateEnv'); // before the store loads: never a real Redis, quiet test mode
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

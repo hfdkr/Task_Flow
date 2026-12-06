@@ -178,57 +178,6 @@ function renderProjectChart(byProject) {
     });
 }
 
-function buildTrendData(tasks, days = 14) {
-    const dayKey = d => d.toISOString().slice(0, 10);
-    const buckets = new Map();
-    const labels = [];
-    const now = new Date();
-    for (let i = days - 1; i >= 0; i--) {
-        const d = new Date(now);
-        d.setDate(d.getDate() - i);
-        buckets.set(dayKey(d), { created: 0, completed: 0 });
-        labels.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
-    }
-    tasks.forEach(t => {
-        if (t.createdAt) {
-            const bucket = buckets.get(dayKey(new Date(t.createdAt)));
-            if (bucket) bucket.created++;
-        }
-        if (t.status === 'Done' && t.updatedAt) {
-            const bucket = buckets.get(dayKey(new Date(t.updatedAt)));
-            if (bucket) bucket.completed++;
-        }
-    });
-    const values = [...buckets.values()];
-    return { labels, created: values.map(v => v.created), completed: values.map(v => v.completed) };
-}
-
-function renderTrendChart(tasks) {
-    const canvas = document.getElementById('trend-chart');
-    if (!canvas) return;
-    destroyChart('trend');
-    const { labels, created, completed } = buildTrendData(tasks);
-    dashCharts.trend = new Chart(canvas, {
-        type: 'line',
-        data: {
-            labels,
-            datasets: [
-                { label: 'Created', data: created, borderColor: cssVar('--brand'), backgroundColor: cssVar('--brand-dim'), fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 5, borderWidth: 2 },
-                { label: 'Completed', data: completed, borderColor: cssVar('--status-done'), backgroundColor: 'transparent', fill: false, tension: 0.35, pointRadius: 0, pointHoverRadius: 5, borderWidth: 2 },
-            ],
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
-            plugins: { legend: chartLegendTheme(), tooltip: chartTooltipTheme() },
-            scales: {
-                x: { grid: { display: false }, ticks: { ...chartTickTheme(), maxRotation: 0, autoSkip: true, maxTicksLimit: 7 } },
-                y: { beginAtZero: true, ticks: { ...chartTickTheme(), precision: 0 }, grid: chartGridTheme() },
-            },
-        },
-    });
-}
-
 // ─── Dashboard Render ─────────────────────────────────────────────────────────
 async function renderDashboard() {
     let tasks, members;
@@ -252,7 +201,7 @@ async function renderDashboard() {
     if (updatedEl) updatedEl.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 
     renderStatusChart(todoN, progN, doneN);
-    renderTrendChart(tasks);
+    renderActivityTrend(tasks);
 
     const high = tasks.filter(t => t.priority === 'High').length;
     const medium = tasks.filter(t => t.priority === 'Medium').length;

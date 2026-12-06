@@ -4,9 +4,16 @@ async function apiFetch(url, options = {}) {
         ...options, credentials: 'include',
         headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
     });
-    if (res.status === 401) { showLogin(); throw new Error('Session expired'); }
-    try { return await res.json(); }
+    let body;
+    try { body = await res.json(); }
     catch { throw new Error(`Unexpected response from server (HTTP ${res.status})`); }
+    // Only these 401s mean the session is over. Others (e.g. "Current password
+    // is incorrect") are ordinary errors returned to the caller.
+    if (res.status === 401 && body && (body.code === 'ACCOUNT_REMOVED' || body.code === 'UNAUTHENTICATED')) {
+        endSession(body.code === 'ACCOUNT_REMOVED' ? body.message : 'Your session has expired. Please sign in again.');
+        throw new Error('Session expired');
+    }
+    return body;
 }
 
 // Reads a list endpoint and fails loudly (with the server's message) instead

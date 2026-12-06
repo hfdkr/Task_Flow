@@ -45,7 +45,6 @@ async function renderUsersTable() {
             </div>`;
         users.forEach(u => {
             const isSelf   = u.id === currentUser.id;
-            const uIsAdmin = u.role === 'admin';
             const initials = u.name.trim().split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
             const joinDate = new Date(u.createdAt).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
             const row = document.createElement('div');
@@ -58,13 +57,7 @@ async function renderUsersTable() {
                     </div>
                 </div>
                 <div style="font-size:13px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(u.email)}</div>
-                <div>
-                    <select onchange="changeUserRole(${u.id}, this.value)" ${isSelf?'disabled':''}
-                        style="background:${uIsAdmin?'var(--brand-dim)':'var(--bg-hover)'};border:1px solid ${uIsAdmin?'rgba(108,143,255,0.3)':'var(--border-strong)'};color:${uIsAdmin?'var(--brand)':'var(--text-muted)'};border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:${isSelf?'not-allowed':'pointer'};appearance:none;width:100%">
-                        <option value="member" ${u.role==='member'?'selected':''}>Member</option>
-                        <option value="admin"  ${u.role==='admin' ?'selected':''}>Admin</option>
-                    </select>
-                </div>
+                <div>${roleControl(u, isSelf)}</div>
                 <div style="font-size:12px;color:var(--text-muted)">${joinDate}</div>
                 <button onclick="adminDeleteUser(${u.id})" ${isSelf?'disabled':''}
                     style="background:none;border:none;color:${isSelf?'var(--border-strong)':'var(--text-muted)'};font-size:16px;cursor:${isSelf?'not-allowed':'pointer'};padding:4px 8px;border-radius:6px;transition:all 0.18s"
@@ -77,20 +70,40 @@ async function renderUsersTable() {
     }
 }
 
+// Admin is never offered as a choice: there is exactly one Admin (enforced by
+// the server). The Admin's own row shows a fixed badge. A legacy extra admin
+// (from before the single-admin rule) can be moved down to Member or Edit.
+const ASSIGNABLE_ROLE_OPTIONS = [['member', 'Member'], ['edit', 'Edit']];
+
+function roleControl(u, isSelf) {
+    const uIsAdmin = u.role === 'admin';
+    if (uIsAdmin && isSelf) {
+        return `<span style="display:inline-flex;align-items:center;justify-content:center;width:100%;background:var(--brand-dim);border:1px solid rgba(108,143,255,0.3);color:var(--brand);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600">Admin</span>`;
+    }
+    const isEdit = u.role === 'edit';
+    const color  = uIsAdmin ? 'var(--brand)' : isEdit ? 'var(--status-done)' : 'var(--text-muted)';
+    const bg     = uIsAdmin ? 'var(--brand-dim)' : isEdit ? 'rgba(16,185,129,0.1)' : 'var(--bg-hover)';
+    const legacyAdmin = uIsAdmin ? `<option value="admin" selected disabled>Admin</option>` : '';
+    const options = ASSIGNABLE_ROLE_OPTIONS
+        .map(([value, label]) => `<option value="${value}" ${u.role === value ? 'selected' : ''}>${label}</option>`).join('');
+    return `<select aria-label="Role for ${escapeHtml(u.name)}" onchange="changeUserRole(${u.id}, this.value)"
+        style="background:${bg};border:1px solid var(--border-strong);color:${color};border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;appearance:none;width:100%">
+        ${legacyAdmin}${options}
+    </select>`;
+}
+
 async function changeUserRole(userId, newRole) {
     try {
         const res = await apiFetch(`${API}/admin/users/${userId}/role`, { method: 'PUT', body: JSON.stringify({ role: newRole }) });
-        if (!res.success) { showError(res.message || 'Failed to change role'); }
-        else {
-            await renderUsersTable();
-            await renderMembersPanel();
-            if (userId === currentUser?.id) { currentUser.role = newRole; updateUserUI(); }
-        }
-    } catch { showError('Failed to change role'); }
+        if (!res.success) showError(res.message || 'Failed to change role');
+        // Re-render either way, so a refused change snaps the selector back.
+        await renderUsersTable();
+        await renderMembersPanel();
+    } catch (err) { if (err.message !== 'Session expired') showError('Failed to change role'); }
 }
 
 async function adminDeleteUser(userId) {
-    showDangerModal('<i class="fi fi-rr-trash"></i>', 'Delete User?', 'This will permanently remove their account. Tasks they created will remain.', async () => {
+    showDangerModal('<i class="fi fi-rr-trash"></i>', 'Delete User?', 'This will permanently remove their account and sign them out on every device. Tasks they created will remain.', async () => {
         const res = await apiFetch(`${API}/admin/users/${userId}`, { method: 'DELETE' });
         if (!res.success) showError(res.message || 'Failed to delete user');
         else { await renderUsersTable(); await renderMembersPanel(); }
@@ -170,14 +183,14 @@ function openAccountModal() {
     const headerName = document.getElementById('acct-header-name');
     if (headerName) headerName.textContent = currentUser.name;
     const headerRole = document.getElementById('acct-header-role');
-    if (headerRole) headerRole.innerHTML = isAdmin() ? '<span class="flex items-center gap-1 w-[14px] h-[14px]"><img src="./assets/Icon (2).png" alt="Admin"> Admin</span>' : 'Member';
+    if (headerRole) headerRole.innerHTML = isAdmin() ? '<span class="flex items-center gap-1 w-[14px] h-[14px]"><img src="./assets/Icon (2).png" alt="Admin"> Admin</span>' : roleLabel(currentUser.role);
     const nameEl  = document.getElementById('acct-name');
     const emailEl = document.getElementById('acct-email');
     if (nameEl)  nameEl.value  = currentUser.name  || '';
     if (emailEl) emailEl.value = currentUser.email || '';
     const roleEl   = document.getElementById('acct-info-role');
     const joinedEl = document.getElementById('acct-info-joined');
-    if (roleEl)   roleEl.textContent   = isAdmin() ? 'Admin' : 'Member';
+    if (roleEl)   roleEl.textContent   = roleLabel(currentUser.role);
     if (joinedEl) joinedEl.textContent = currentUser.createdAt ? new Date(currentUser.createdAt).toLocaleDateString('en-US', { month:'long', day:'numeric', year:'numeric' }) : '—';
     const themeChk   = document.getElementById('acct-theme-check');
     if (themeChk)   themeChk.checked   = (localStorage.getItem('tf-theme') || 'dark') === 'dark';

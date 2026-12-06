@@ -123,13 +123,13 @@ test('permissions: members get 403 on every write, admin succeeds', async () => 
 });
 
 // ── Priority 2: immediate revocation ──
-test('promotion takes effect immediately (no re-login needed)', async () => {
-    assert.equal((await admin.put(`/api/admin/users/${memberBId}/role`).send({ role: 'admin' })).status, 200);
-    assert.equal((await memberB.post('/api/tasks').send({ title: 'as admin', member: 'x' })).status, 201);
-    assert.equal((await memberB.get('/api/me')).body.user.role, 'admin');
+test('promotion to Edit takes effect immediately (no re-login needed)', async () => {
+    assert.equal((await admin.put(`/api/admin/users/${memberBId}/role`).send({ role: 'edit' })).status, 200);
+    assert.equal((await memberB.post('/api/tasks').send({ title: 'as editor', member: 'x' })).status, 201);
+    assert.equal((await memberB.get('/api/me')).body.user.role, 'edit');
 });
 
-test('a demoted admin loses admin rights immediately on the existing session', async () => {
+test('a demoted editor loses edit rights immediately on the existing session', async () => {
     assert.equal((await admin.put(`/api/admin/users/${memberBId}/role`).send({ role: 'member' })).status, 200);
     assert.equal((await memberB.post('/api/tasks').send({ title: 'should fail', member: 'x' })).status, 403);
     assert.equal((await memberB.get('/api/admin/users')).status, 403);

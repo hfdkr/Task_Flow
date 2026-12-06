@@ -51,8 +51,14 @@ async function renderMembersPanel() {
     }
 
     members.forEach((m, idx) => {
+        // Role is only known to admins (the users list is admin-only).
         const matchedUser = users.find(u => u.name.toLowerCase().trim() === m.name.toLowerCase().trim());
-        const memberIsAdmin = matchedUser ? matchedUser.role === 'admin' : false;
+        const memberRole = matchedUser ? matchedUser.role : 'member';
+        const roleHtml = memberRole === 'admin'
+            ? `<span class="flex items-center gap-1" style="color:var(--brand);font-weight:600"><img class="w-[14px] h-[14px]" src="./assets/Icon (2).png" alt="Admin"> Admin</span>`
+            : memberRole === 'edit'
+                ? `<span style="color:var(--status-done);font-weight:600">Edit</span>`
+                : 'Member';
         const avatarStyle = memberAvatarStyle(idx);
         const row = document.createElement('div');
         row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:var(--bg-element);border:1px solid var(--border-strong);border-radius:12px;padding:12px 16px;transition:border-color 0.18s';
@@ -62,7 +68,7 @@ async function renderMembersPanel() {
                 <div>
                     <div style="font-size:14px;font-weight:600;color:var(--text-main)">${m.name}</div>
                     <div style="font-size:12px;color:var(--text-muted);margin-top:1px">
-                        ${memberIsAdmin ? `<span class="flex items-center gap-1" style="color:var(--brand);font-weight:600"><img class="w-[14px] h-[14px]" src="./assets/Icon (2).png" alt="Admin"> Admin</span>` : `Member`}
+                        ${roleHtml}
                     </div>
                 </div>
             </div>
@@ -85,7 +91,7 @@ async function addMember() {
 async function deleteMember(id) {
     if (!isAdmin()) return;
     const result = await removeMember(id);
-    if (!result.success) { showError('Failed to remove member'); return; }
+    if (!result.success) { showError(result.message || 'Failed to remove member'); return; }
     await renderMembersPanel();
     await renderDashboard();
 }
@@ -114,9 +120,9 @@ async function renderProjectsPanel() {
     });
     if (projects.some(p => p.name === current)) projectSelect.value = current;
 
-    // ── Show/hide Add input for admin only ──
+    // ── Add project: Admin and Edit; delete stays Admin-only ──
     const addProjectRow = document.getElementById('add-project-row');
-    if (addProjectRow) addProjectRow.style.display = isAdmin() ? 'flex' : 'none';
+    if (addProjectRow) addProjectRow.style.display = canEdit() ? 'flex' : 'none';
 
     projectsList.innerHTML = '';
     if (!projects.length) {
@@ -137,7 +143,7 @@ async function renderProjectsPanel() {
 }
 
 async function addProject() {
-    if (!isAdmin()) return;
+    if (!canEdit()) return;
     const name = newProjectInput.value.trim();
     if (!name) return;
     const result = await createProject(name);
@@ -149,6 +155,6 @@ async function addProject() {
 async function deleteProject(id) {
     if (!isAdmin()) return;
     const result = await removeProject(id);
-    if (!result.success) { showError('Failed to remove project'); return; }
+    if (!result.success) { showError(result.message || 'Failed to remove project'); return; }
     await renderProjectsPanel();
 }

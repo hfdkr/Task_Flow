@@ -1,11 +1,15 @@
 // Shared error types and helpers for routes and middleware.
 
-/** A failure with a status and a message that is safe to show the client. */
+/**
+ * A failure with a status and a message that is safe to show the client.
+ * `code` is an optional machine-readable reason the frontend can act on.
+ */
 class HttpError extends Error {
-    constructor(status, message) {
+    constructor(status, message, code) {
         super(message);
         this.name = 'HttpError';
         this.status = status;
+        if (code) this.code = code;
     }
 }
 
@@ -40,7 +44,8 @@ function safeErrorMessage(err) {
  * @param {string} fallbackMessage generic message for unexpected failures
  */
 function sendError(res, err, fallbackMessage) {
-    if (err instanceof HttpError) return res.status(err.status).json({ success: false, message: err.message });
+    if (err instanceof HttpError)
+        return res.status(err.status).json({ success: false, message: err.message, ...(err.code && { code: err.code }) });
     if (err instanceof StoreBusyError) {
         console.error('[TaskFlow] ' + safeErrorMessage(err));
         return res.status(503).json({ success: false, message: 'The server is busy. Please try again.' });

@@ -9,6 +9,9 @@ const { sanitize, isValidEmail } = require('../utils/sanitize');
 const { HttpError, sendError } = require('../utils/errors');
 const { toPublicUser, nextId } = require('../utils/records');
 const { readUsers, updateData } = require('../store/jsonStore');
+const { trackSession } = require('../store/userSessions');
+const { ACCOUNT_REMOVED } = require('../utils/roles');
+const { isRevokedSession } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -21,7 +24,8 @@ let dummyHashPromise;
 const dummyHash = () => (dummyHashPromise ||= bcrypt.hash('taskflow-timing-equalizer', env.SALT_ROUNDS));
 
 // New session ID on every login/registration (prevents session fixation),
-// then store the identity on the fresh session.
+// then store the identity on the fresh session and index it under the user,
+// so deleting the user can destroy all of their sessions at once.
 function startSession(req, user) {
     return new Promise((resolve, reject) => {
         req.session.regenerate(err => {
@@ -31,7 +35,7 @@ function startSession(req, user) {
             req.session.userEmail   = user.email;
             req.session.userRole    = user.role;
             req.session.userCreated = user.createdAt;
-            resolve();
+            trackSession(user.id, req.sessionID).then(resolve, reject);
         });
     });
 }
@@ -106,13 +110,15 @@ router.post('/logout', (req, res) => {
 // Reflects the user's CURRENT record, so a deleted user is logged out and a
 // role change shows up immediately in the UI.
 router.get('/me', async (req, res) => {
+    const removed = () => {
+        req.session.destroy(() => {});
+        return res.json({ authenticated: false, reason: ACCOUNT_REMOVED.code, message: ACCOUNT_REMOVED.message });
+    };
+    if (isRevokedSession(req.session)) return removed();
     if (!req.session || !req.session.userId) return res.json({ authenticated: false });
     try {
         const user = (await readUsers()).find(u => u.id === req.session.userId);
-        if (!user) {
-            req.session.destroy(() => {});
-            return res.json({ authenticated: false });
-        }
+        if (!user) return removed();
         res.json({ authenticated: true, user: toPublicUser(user) });
     } catch (err) { sendError(res, err, 'Could not check your session'); }
 });

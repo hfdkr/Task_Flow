@@ -1,10 +1,16 @@
 const { readUsers } = require('../store/jsonStore');
 const { sendError } = require('../utils/errors');
 const { toPublicUser } = require('../utils/records');
+const { VALID_ROLES, ROLES, ACCOUNT_REMOVED, canEdit } = require('../utils/roles');
 
-const VALID_ROLES = ['admin', 'member'];
+// `code` lets the frontend tell "you are not signed in" apart from other 401s
+// (e.g. a wrong current password), which must not sign the user out.
+const unauthorized = res => res.status(401).json({ success: false, message: 'Unauthorized', code: 'UNAUTHENTICATED' });
+const forbidden = (res, message) => res.status(403).json({ success: false, message });
+const accountRemoved = res => res.status(401).json({ success: false, message: ACCOUNT_REMOVED.message, code: ACCOUNT_REMOVED.code });
 
-const unauthorized = res => res.status(401).json({ success: false, message: 'Unauthorized' });
+/** True for a session tombstoned by user deletion (see store/userSessions.js). */
+const isRevokedSession = session => Boolean(session && session.revoked);
 
 /**
  * Requires a logged-in user that STILL exists with a valid role. The user is
@@ -13,6 +19,10 @@ const unauthorized = res => res.status(401).json({ success: false, message: 'Una
  * Sets req.currentUser (public fields only) for the route handlers.
  */
 async function requireAuth(req, res, next) {
+    if (isRevokedSession(req.session)) {
+        req.session.destroy(() => {});
+        return accountRemoved(res);
+    }
     if (!req.session || !req.session.userId) return unauthorized(res);
     let user;
     try {
@@ -22,10 +32,10 @@ async function requireAuth(req, res, next) {
     }
     if (!user) {
         req.session.destroy(() => {});
-        return unauthorized(res);
+        return accountRemoved(res);
     }
     if (!VALID_ROLES.includes(user.role))
-        return res.status(403).json({ success: false, message: 'Your account role is not valid. Contact an admin.' });
+        return forbidden(res, 'Your account role is not valid. Contact an admin.');
     // Keep the session's cached copy current (only written back when it changed).
     if (req.session.userRole !== user.role) req.session.userRole = user.role;
     req.currentUser = toPublicUser(user);
@@ -34,8 +44,14 @@ async function requireAuth(req, res, next) {
 
 /** Must run after requireAuth: checks the role loaded from storage, not the session. */
 function requireAdmin(req, res, next) {
-    if (req.currentUser && req.currentUser.role === 'admin') return next();
-    res.status(403).json({ success: false, message: 'Admin access required' });
+    if (req.currentUser && req.currentUser.role === ROLES.ADMIN) return next();
+    forbidden(res, 'Admin access required');
 }
 
-module.exports = { requireAuth, requireAdmin, VALID_ROLES };
+/** Admin or Edit. Must run after requireAuth. */
+function requireEditor(req, res, next) {
+    if (req.currentUser && canEdit(req.currentUser.role)) return next();
+    forbidden(res, 'Edit access required');
+}
+
+module.exports = { requireAuth, requireAdmin, requireEditor, isRevokedSession, VALID_ROLES };
