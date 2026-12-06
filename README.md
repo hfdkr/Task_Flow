@@ -19,7 +19,7 @@ A full-stack task management app with an interactive Kanban board and analytics 
 
 ## Tech Stack
 
-* **Backend:** Node.js, Express 5, express-session, bcrypt, helmet, express-rate-limit, nodemailer
+* **Backend:** Node.js, Express 5, express-session, bcrypt, helmet, express-rate-limit; email via the [Resend](https://resend.com) API
 * **Frontend:** HTML, CSS (Tailwind via the browser CDN build), vanilla JavaScript
 * **Data storage:** Redis via `@upstash/redis` in production; a local JSON file in development — see [Data storage](#data-storage)
 * **Hosting:** Vercel (serverless) — see [DEPLOY_VERCEL.md](DEPLOY_VERCEL.md)
@@ -49,7 +49,7 @@ Task_Flow/
 │   ├── config/env.js          # reads & validates environment variables
 │   ├── middleware/auth.js     # requireAuth / requireAdmin
 │   ├── routes/                # one file per resource (auth, tasks, projects, members, account, admin)
-│   ├── services/mailer.js     # sends password reset emails over SMTP
+│   ├── services/mailer.js     # sends password reset emails through Resend
 │   ├── store/kvClient.js      # Redis client, or a local JSON-file stand-in when Redis isn't configured
 │   ├── store/jsonStore.js     # tasks/members/projects/users on top of kvClient
 │   ├── store/kvSessionStore.js# express-session store on top of kvClient
@@ -88,8 +88,8 @@ ADMIN_PASSWORD=
 ADMIN_NAME=Admin
 
 # Optional: send real password reset emails (see "Password reset by email")
-SMTP_USER=
-SMTP_PASS=
+RESEND_API_KEY=
+RESEND_FROM_EMAIL=
 ```
 
 > ⚠️ **Never commit secrets.** Every `.env*` file — including `.env.example` — is gitignored. Keep real values in your local `.env` and in Vercel → Settings → Environment Variables only.
@@ -117,18 +117,18 @@ Locally, if no Redis variables are set, `src/store/kvClient.js` falls back to a 
 ## Password reset by email
 
 1. On the sign-in screen the user clicks **Forgot password?**, enters their email and clicks **Send reset link**.
-2. They receive an email with a **Set a new password** button linking to `APP_URL/#reset=<token>`.
-3. The link opens the app on the "Set New Password" step. After saving, they sign in with the new password.
+2. They receive an email (sent through Resend) with a **Set a new password** button linking to `APP_URL/#reset=<token>`.
+3. The link opens the app on the "Set New Password" step. After saving, they are signed out on every device and sign in with the new password.
 
-Reset links expire after **30 minutes**, work **once**, and stop working if the password changes by any other route. Each address gets at most one email per minute and five per day. Users who can't reach their inbox can still answer their security question (locked for 15 minutes after 5 wrong answers).
+Reset links expire after **15 minutes**, work **once**, and stop working if the password changes by any other route. Only a SHA-256 hash of each token is stored, and raw tokens are never logged. The response is the same whether or not the email has an account. Each address gets at most one email per minute and five per day, and each IP at most five requests per 15 minutes. Users who can't reach their inbox can still answer their security question (locked for 15 minutes after 5 wrong answers).
 
-**Setting up Gmail as the sender:**
+**Setting up Resend as the sender:**
 
-1. Turn on 2-Step Verification for the Google account: https://myaccount.google.com/security
-2. Create an App Password: https://myaccount.google.com/apppasswords
-3. Set `SMTP_USER` to the Gmail address and `SMTP_PASS` to the 16-character app password — **not** your normal Gmail password — in `.env` locally and in Vercel's environment variables in production.
+1. Create an API key at https://resend.com/api-keys and set it as `RESEND_API_KEY` (server-side only).
+2. For testing, leave `RESEND_FROM_EMAIL` unset: the shared test sender `onboarding@resend.dev` is used. Resend only delivers test-sender mail to the email address that owns the Resend account.
+3. Before real users rely on it, verify your own domain in Resend (https://resend.com/domains) and set `RESEND_FROM_EMAIL`, e.g. `Task Flow <noreply@yourdomain.com>`.
 
-Without SMTP settings, development prints the reset link in the server console instead of emailing it, and production shows users the security-question option instead.
+Without `RESEND_API_KEY`, "Send reset link" answers that email reset is unavailable and points users to their security question.
 
 ---
 
@@ -142,11 +142,11 @@ Without SMTP settings, development prints the reset link in the server console i
 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Yes, in production | Redis connection, added automatically when you connect Upstash Redis on Vercel. `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` also work. Leave unset locally to use the JSON-file fallback. |
 | `DATA_DIR` | No | Folder for the local JSON-file fallback. Defaults to `./data`. |
 | `BCRYPT_ROUNDS` | No | Defaults to `12`. |
+| `OWNER_EMAIL` | Yes | Email of the workspace **Owner** (project leader). That account sees all data and is the only one who can share projects (by registered email, with View or Edit access), create/delete projects, delete tasks and change roles. Everyone else sees only what the Owner shares with them. If unset, nobody sees project data. On a new, empty database, register this email yourself first. |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | No | If set, an admin account is created on first boot if it doesn't already exist. |
-| `SMTP_USER` / `SMTP_PASS` | For email password reset | SMTP login used to send "Forgot password?" links. For Gmail, use a 16-character [App Password](https://myaccount.google.com/apppasswords), not your normal password. |
-| `SMTP_HOST` / `SMTP_PORT` | No | Default to `smtp.gmail.com` / `465`. |
-| `MAIL_FROM` | No | Sender shown in the email. Defaults to `TaskFlow <SMTP_USER>`. |
-| `APP_URL` | No | Public URL used in reset links. Defaults to Vercel's production URL, else `http://localhost:PORT`. Set it if you use a custom domain. |
+| `RESEND_API_KEY` | For email password reset | Resend API key used to send "Forgot password?" links. Server-side only. |
+| `RESEND_FROM_EMAIL` | No | Sender, e.g. `Task Flow <noreply@yourdomain.com>` (domain must be verified in Resend). Defaults to the test sender `onboarding@resend.dev`. |
+| `APP_URL` | No | Public URL used in reset links. Defaults to the branch URL on a Vercel Preview, Vercel's production URL in Production, else `http://localhost:PORT`. Set it if you use a custom domain. |
 
 ---
 
@@ -154,13 +154,13 @@ Without SMTP settings, development prints the reset link in the server console i
 
 ### Vercel (current)
 
-Full step-by-step guide: [DEPLOY_VERCEL.md](DEPLOY_VERCEL.md). In short: import the repo, connect an Upstash Redis database, set `SESSION_SECRET`, `NODE_ENV=production` and the `SMTP_*` variables, then deploy.
+Full step-by-step guide: [DEPLOY_VERCEL.md](DEPLOY_VERCEL.md). In short: import the repo, connect an Upstash Redis database, set `SESSION_SECRET`, `NODE_ENV=production` and `RESEND_API_KEY` (plus `RESEND_FROM_EMAIL` once your domain is verified), then deploy.
 
 ### Railway (alternative)
 
 1. Create a new Railway project from this repo.
 2. Add a Redis connection (`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`), or add a **Volume** mounted at `/data` and set `DATA_DIR=/data` to use the JSON-file store.
-3. Set `SESSION_SECRET`, `NODE_ENV=production`, and optionally `ADMIN_*` / `SMTP_*`.
+3. Set `SESSION_SECRET`, `NODE_ENV=production`, and optionally `ADMIN_*` / `RESEND_*`.
 4. Deploy. Railway builds with Nixpacks and uses `railway.json` for the start command and `/api/health` healthcheck.
 
 ### Known limitation

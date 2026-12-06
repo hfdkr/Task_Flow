@@ -35,13 +35,18 @@ Nothing about the app's features, routes, or frontend changed — only how data 
    - `SESSION_SECRET` — generate one locally with `openssl rand -hex 32`
    - `NODE_ENV` = `production`
    - optionally `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` to auto-create an admin on first boot
-   - `SMTP_USER` (your Gmail address) and `SMTP_PASS` (a Gmail **App Password** from https://myaccount.google.com/apppasswords — requires 2-Step Verification) so "Forgot password?" can email reset links. Optionally `MAIL_FROM`, and `APP_URL` if you use a custom domain (it defaults to your Vercel production URL).
+   - `OWNER_EMAIL` — the email of the workspace owner's account (e.g. the project leader). Required: without it nobody can see project data.
+   - `RESEND_API_KEY` (from https://resend.com/api-keys) so "Forgot password?" can email reset links, and `RESEND_FROM_EMAIL` (e.g. `Task Flow <noreply@yourdomain.com>`) once your domain is verified in Resend — without it the test sender `onboarding@resend.dev` is used, which only delivers to the Resend account owner's address. Optionally `APP_URL` if you use a custom domain (it defaults to the branch URL on Previews and your Vercel production URL in Production).
 
 5. **Deploy**
    Trigger a deploy (push to your connected branch, or click Deploy in the dashboard). Vercel installs dependencies and deploys `api/index.js` as the function serving the whole app, with `public/` served alongside it.
 
 6. **Verify**
-   Visit `https://<your-project>.vercel.app/api/health` → should return `{"status":"ok"}`. Then open the site itself and register/log in — data should now persist across page reloads and repeated visits.
+   Visit `https://<your-project>.vercel.app/api/health` → should return `{"status":"ok","storage":"redis"}`. The endpoint actually PINGs Redis (3 s limit), so `503` with `"storage":"redis"` means the vars are found but Redis is unreachable or rejecting the token.
+   If it returns `503` / `"storage":"unavailable"`, the deployment can't see the Redis env vars. On Vercel the app deliberately refuses to fall back to `/tmp` (that would give every function instance its own throwaway copy of your users and sessions). Check:
+   - the Upstash integration is connected to the **Production** environment (not only Preview/Development);
+   - you **redeployed after** connecting it — env vars only reach deployments built after they exist;
+   - the var names end in `KV_REST_API_URL` + `KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`. Any custom prefix (e.g. `STORAGE_KV_REST_API_URL`) is detected automatically, as long as the URL and token share the same prefix. The Runtime Logs list the Redis-related var *names* found (never values). Then open the site itself and register/log in — data should now persist across page reloads and repeated visits.
 
 ### Local development (unchanged)
 
