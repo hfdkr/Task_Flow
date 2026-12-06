@@ -10,7 +10,8 @@ const { HttpError, sendError } = require('../utils/errors');
 const { toPublicUser, nextId } = require('../utils/records');
 const { readUsers, updateData } = require('../store/jsonStore');
 const { trackSession } = require('../store/userSessions');
-const { ACCOUNT_REMOVED } = require('../utils/roles');
+const { ACCOUNT_REMOVED, PASSWORD_CHANGED, isSessionOutdated } = require('../utils/roles');
+const { safeErrorMessage } = require('../utils/errors');
 const { isRevokedSession } = require('../middleware/auth');
 
 const router = express.Router();
@@ -35,6 +36,7 @@ function startSession(req, user) {
             req.session.userEmail   = user.email;
             req.session.userRole    = user.role;
             req.session.userCreated = user.createdAt;
+            req.session.authAt      = Date.now(); // compared with user.sessionsValidAfter
             trackSession(user.id, req.sessionID).then(resolve, reject);
         });
     });
@@ -110,36 +112,41 @@ router.post('/logout', (req, res) => {
 // Reflects the user's CURRENT record, so a deleted user is logged out and a
 // role change shows up immediately in the UI.
 router.get('/me', async (req, res) => {
-    const removed = () => {
+    const ended = reason => {
         req.session.destroy(() => {});
-        return res.json({ authenticated: false, reason: ACCOUNT_REMOVED.code, message: ACCOUNT_REMOVED.message });
+        return res.json({ authenticated: false, reason: reason.code, message: reason.message });
     };
-    if (isRevokedSession(req.session)) return removed();
+    if (isRevokedSession(req.session)) return ended(ACCOUNT_REMOVED);
     if (!req.session || !req.session.userId) return res.json({ authenticated: false });
     try {
         const user = (await readUsers()).find(u => u.id === req.session.userId);
-        if (!user) return removed();
+        if (!user) return ended(ACCOUNT_REMOVED);
+        if (isSessionOutdated(req.session, user)) return ended(PASSWORD_CHANGED);
         res.json({ authenticated: true, user: toPublicUser(user) });
     } catch (err) { sendError(res, err, 'Could not check your session'); }
 });
 
 // ─── Forgot Password ──────────────────────────────────────────────────────────
-// Reset tokens used to live in an in-memory Map. On Vercel each request can
-// hit a different function instance, so anything kept only in RAM can vanish
-// before the next request arrives — these now live in Vercel KV with a TTL
-// instead, which every instance can read.
-//
-// Only a SHA-256 of each token is used as the key, so a leaked Redis dump
-// can't be replayed as working reset links. Each token also carries a
-// fingerprint of the password hash it was issued against, so once the
-// password changes every other outstanding link stops working.
+// Tokens: 32 random bytes (crypto.randomBytes), sent to the user once, never
+// stored or logged raw. Redis holds only `resettoken:<sha256(token)>` ->
+// { userId, pwd, expiresAt }:
+//   - expiresAt: 15 min for email links, 10 min for the security-question flow.
+//     The record itself lives a day longer, only so an expired link can be told
+//     apart from a wrong one; it can never be used once expiresAt has passed.
+//   - pwd: a fingerprint of the password hash the token was issued against, so
+//     once the password changes every other outstanding link stops working.
+//   - single use: the reset consumes the record atomically (GETDEL).
+// A successful reset also sets user.sessionsValidAfter, which signs the user
+// out of every existing session (see middleware/auth.js).
 const RESET_TOKEN_TTL_SECONDS = 10 * 60;
-const EMAIL_RESET_TTL_SECONDS = 30 * 60;
+const EMAIL_RESET_TTL_SECONDS = 15 * 60;
+const RESET_RECORD_GRACE_SECONDS = 24 * 60 * 60;
 const EMAIL_RESET_COOLDOWN_SECONDS = 60;
 const EMAIL_RESET_DAILY_LIMIT = 5;
 const SQ_MAX_FAILURES = 5;
 const SQ_LOCKOUT_SECONDS = 15 * 60;
 const DAY_SECONDS = 24 * 60 * 60;
+const RESET_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 const resetTokenKey      = token => `resettoken:${sha256(token)}`;
 const resetCooldownKey   = email => `resetmail:${email}`;
@@ -147,10 +154,13 @@ const resetDailyCountKey = email => `resetmail-day:${email}`;
 const sqFailuresKey      = email => `sqfail:${email}`;
 const passwordFingerprint = hash => sha256(hash).slice(0, 16);
 const EMAIL_SENT_MESSAGE = 'If an account exists for that email, a reset link is on its way. Check your inbox (and spam folder).';
+const RESET_INVALID = { code: 'RESET_TOKEN_INVALID', message: 'This reset link is invalid or has already been used. Please request a new one.' };
+const RESET_EXPIRED = { code: 'RESET_TOKEN_EXPIRED', message: 'This reset link has expired. Please request a new one.' };
 
 async function issueResetToken(user, ttlSeconds) {
     const token = crypto.randomBytes(32).toString('hex');
-    await kv.set(resetTokenKey(token), { userId: user.id, pwd: passwordFingerprint(user.password) }, { ex: ttlSeconds });
+    const record = { userId: user.id, pwd: passwordFingerprint(user.password), expiresAt: Date.now() + ttlSeconds * 1000 };
+    await kv.set(resetTokenKey(token), record, { ex: ttlSeconds + RESET_RECORD_GRACE_SECONDS });
     return token;
 }
 
@@ -161,50 +171,56 @@ async function bumpCounter(key, windowSeconds) {
     return count;
 }
 
-// Per-IP limits are held in memory, so on Vercel each function instance
-// counts separately — the KV-backed per-email limits below are what
-// actually protect an inbox from being flooded.
+// Per-IP limit. It is held in memory, so on Vercel each function instance
+// counts separately — the Redis-backed per-email limits below (1/minute,
+// 5/day) are what actually protect an inbox from being flooded.
 const resetEmailLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 5,
     standardHeaders: true,
     legacyHeaders: false,
-    skip: () => env.NODE_ENV === 'test',
     message: { success: false, message: 'Too many reset requests. Please try again later.' },
 });
 
-// The response text is identical whether or not the account exists. (Login
-// and the security-question lookup already reveal that, so this isn't
-// trying to be timing-safe as well.)
+// Same response for every well-formed email, whether or not an account exists,
+// whether or not a limit was hit, and whether or not delivery succeeded.
 router.post('/forgot-password/email', resetEmailLimiter, async (req, res) => {
+    const generic = () => res.json({ success: true, message: EMAIL_SENT_MESSAGE });
     try {
         const email = (req.body.email || '').toString().toLowerCase().trim();
         if (!email || !isValidEmail(email)) return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
-        if (env.IS_PRODUCTION && !mailer.isConfigured()) {
-            console.error('[TaskFlow] Password reset email requested but SMTP_USER / SMTP_PASS are not set.');
-            return res.status(503).json({ success: false, message: 'Email reset is not available right now. Please use your security question instead.' });
+        if (!mailer.isConfigured()) {
+            // Configuration problem, reported identically for every address.
+            console.error('[TaskFlow] Password reset email requested but RESEND_API_KEY is not set.');
+            return res.status(503).json({ success: false, message: 'Email reset is temporarily unavailable. Please use your security question instead.' });
         }
 
         const user = (await readUsers()).find(u => u.email === email);
-        if (!user) return res.json({ success: true, message: EMAIL_SENT_MESSAGE });
+        if (!user) return generic();
 
         // At most one email per minute (atomic via NX) and a few per day per address.
         const gotSlot = await kv.set(resetCooldownKey(email), 1, { ex: EMAIL_RESET_COOLDOWN_SECONDS, nx: true });
-        if (!gotSlot) return res.json({ success: true, message: EMAIL_SENT_MESSAGE });
-        if (await bumpCounter(resetDailyCountKey(email), DAY_SECONDS) > EMAIL_RESET_DAILY_LIMIT)
-            return res.json({ success: true, message: EMAIL_SENT_MESSAGE });
+        if (!gotSlot) return generic();
+        if (await bumpCounter(resetDailyCountKey(email), DAY_SECONDS) > EMAIL_RESET_DAILY_LIMIT) return generic();
 
         const token = await issueResetToken(user, EMAIL_RESET_TTL_SECONDS);
-        await mailer.sendPasswordResetEmail({
-            to: user.email,
-            name: user.name,
-            link: `${env.APP_URL}/#reset=${token}`,
-            expiresInMinutes: EMAIL_RESET_TTL_SECONDS / 60,
-        });
-        res.json({ success: true, message: EMAIL_SENT_MESSAGE });
+        try {
+            await mailer.sendPasswordResetEmail({
+                to: user.email,
+                name: user.name,
+                link: `${env.APP_URL}/#reset=${token}`,
+                expiresInMinutes: EMAIL_RESET_TTL_SECONDS / 60,
+            });
+        } catch (err) {
+            // Logged without the link or token. Still the generic answer, so a
+            // delivery failure can't be used to tell that the account exists.
+            console.error('[TaskFlow] Password reset email could not be sent:', safeErrorMessage(err));
+            await kv.del(resetTokenKey(token));
+        }
+        return generic();
     } catch (err) {
-        console.error('Reset email error:', err);
-        res.status(500).json({ success: false, message: 'Could not send the reset email. Please try again later.' });
+        console.error('[TaskFlow] Password reset request failed:', safeErrorMessage(err));
+        res.status(500).json({ success: false, message: 'Something went wrong. Please try again later.' });
     }
 });
 
@@ -240,26 +256,33 @@ router.post('/forgot-password/verify', authLimiter, async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, message: 'Something went wrong.' }); }
 });
 
+const resetError = (res, reason) => res.status(400).json({ success: false, message: reason.message, code: reason.code });
+
 router.post('/forgot-password/reset', authLimiter, async (req, res) => {
     try {
         const { token, newPassword } = req.body;
         if (typeof token !== 'string' || typeof newPassword !== 'string' || !token || !newPassword)
             return res.status(400).json({ success: false, message: 'Missing token or new password.' });
-        if (newPassword.length < 6)  return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
+        if (newPassword.length < 6) return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
+        if (!RESET_TOKEN_PATTERN.test(token)) return resetError(res, RESET_INVALID);
+
         // GETDEL reads and consumes the token atomically, so a link can't be used twice.
-        const INVALID_LINK = 'This reset link is invalid or has expired. Please request a new one.';
         const entry = await kv.getdel(resetTokenKey(token));
-        if (!entry) return res.status(400).json({ success: false, message: INVALID_LINK });
+        if (!entry) return resetError(res, RESET_INVALID);
+        if (entry.expiresAt && Date.now() > entry.expiresAt) return resetError(res, RESET_EXPIRED);
+
         const password = await bcrypt.hash(newPassword, env.SALT_ROUNDS);
         const user = await updateData(d => {
             const existing = d.users.find(u => u.id === entry.userId);
-            if (!existing || entry.pwd !== passwordFingerprint(existing.password)) throw new HttpError(400, INVALID_LINK);
-            const updated = { ...existing, password };
+            if (!existing || entry.pwd !== passwordFingerprint(existing.password)) throw new HttpError(400, RESET_INVALID.message, RESET_INVALID.code);
+            // sessionsValidAfter signs the user out everywhere (middleware/auth.js).
+            const updated = { ...existing, password, sessionsValidAfter: Date.now() };
             return { data: { ...d, users: d.users.map(u => (u.id === updated.id ? updated : u)) }, result: updated };
         });
         await kv.del(sqFailuresKey(user.email));
-        res.json({ success: true });
+        res.json({ success: true, message: 'Your password has been reset. Sign in with your new password.' });
     } catch (err) { sendError(res, err, 'Something went wrong.'); }
 });
 
 module.exports = router;
+module.exports.EMAIL_RESET_TTL_SECONDS = EMAIL_RESET_TTL_SECONDS;

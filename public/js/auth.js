@@ -14,7 +14,7 @@ async function checkAuth() {
             return;
         }
         if (data.authenticated) { currentUser = data.user; showApp(); }
-        else if (data.reason === 'ACCOUNT_REMOVED') endSession(data.message);
+        else if (data.reason && data.message) endSession(data.message); // deleted account, password reset
         else showLogin();
     } catch {
         showLogin();
@@ -70,7 +70,7 @@ async function checkSessionStillValid() {
         return; // offline or unreachable: keep the user where they are and retry next tick
     }
     if (!data.authenticated) {
-        endSession(data.reason === 'ACCOUNT_REMOVED' ? (data.message || ACCOUNT_REMOVED_MESSAGE) : 'Your session has ended. Please sign in again.');
+        endSession(data.reason ? (data.message || ACCOUNT_REMOVED_MESSAGE) : 'Your session has ended. Please sign in again.');
         return;
     }
     const before = currentUser;
@@ -215,6 +215,8 @@ function openForgotPassword() {
     if (confirmpwd) confirmpwd.value = '';
     const resetErr = document.getElementById('forgot-reset-error');
     if (resetErr) resetErr.style.display = 'none';
+    const restart = document.getElementById('forgot-restart');
+    if (restart) restart.style.display = 'none';
     updateStrength('');
     document.getElementById('forgot-modal').classList.remove('hidden');
     setTimeout(() => document.getElementById('forgot-email')?.focus(), 80);
@@ -356,11 +358,18 @@ async function submitNewPassword() {
     try {
         const res  = await fetch(`${API}/forgot-password/reset`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: _resetToken, newPassword: newPwd }) });
         const data = await res.json();
-        if (!data.success) { errEl.textContent = data.message || 'Reset failed. Please start over.'; errEl.style.display = 'block'; return; }
+        if (!data.success) {
+            errEl.textContent = data.message || 'Reset failed. Please start over.'; errEl.style.display = 'block';
+            // A dead link can't be retried: offer a fresh one instead.
+            const deadLink = data.code === 'RESET_TOKEN_EXPIRED' || data.code === 'RESET_TOKEN_INVALID';
+            const restart = document.getElementById('forgot-restart');
+            if (restart) restart.style.display = deadLink ? 'block' : 'none';
+            return;
+        }
         closeForgotPassword();
         const signinErr = document.getElementById('signin-error');
         if (signinErr) {
-            signinErr.textContent = '✓ Password reset successfully! Sign in with your new password.';
+            signinErr.textContent = '✓ Password reset. You have been signed out on all devices — sign in with your new password.';
             signinErr.style.color = 'var(--status-done)'; signinErr.style.background = 'rgba(16,185,129,0.08)';
             signinErr.style.border = '1px solid rgba(16,185,129,0.2)'; signinErr.style.display = 'block';
             setTimeout(() => { signinErr.style.display = 'none'; }, 6000);

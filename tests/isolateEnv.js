@@ -11,6 +11,9 @@ for (const key of Object.keys(process.env)) {
 }
 delete process.env.VERCEL;
 delete process.env.REQUIRE_REDIS;
+// Never send real email from tests, even if the developer's shell has a key.
+delete process.env.RESEND_API_KEY;
+delete process.env.RESEND_FROM_EMAIL;
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'taskflow-test-'));
 process.env.SESSION_SECRET = 'test-secret';

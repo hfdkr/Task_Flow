@@ -1,13 +1,14 @@
 const { readUsers } = require('../store/jsonStore');
 const { sendError } = require('../utils/errors');
 const { toPublicUser } = require('../utils/records');
-const { VALID_ROLES, ROLES, ACCOUNT_REMOVED, canEdit } = require('../utils/roles');
+const { VALID_ROLES, ROLES, ACCOUNT_REMOVED, PASSWORD_CHANGED, canEdit, isSessionOutdated } = require('../utils/roles');
 
 // `code` lets the frontend tell "you are not signed in" apart from other 401s
 // (e.g. a wrong current password), which must not sign the user out.
 const unauthorized = res => res.status(401).json({ success: false, message: 'Unauthorized', code: 'UNAUTHENTICATED' });
 const forbidden = (res, message) => res.status(403).json({ success: false, message });
-const accountRemoved = res => res.status(401).json({ success: false, message: ACCOUNT_REMOVED.message, code: ACCOUNT_REMOVED.code });
+const sessionEnded = (res, reason) => res.status(401).json({ success: false, message: reason.message, code: reason.code });
+const accountRemoved = res => sessionEnded(res, ACCOUNT_REMOVED);
 
 /** True for a session tombstoned by user deletion (see store/userSessions.js). */
 const isRevokedSession = session => Boolean(session && session.revoked);
@@ -33,6 +34,10 @@ async function requireAuth(req, res, next) {
     if (!user) {
         req.session.destroy(() => {});
         return accountRemoved(res);
+    }
+    if (isSessionOutdated(req.session, user)) {
+        req.session.destroy(() => {});
+        return sessionEnded(res, PASSWORD_CHANGED);
     }
     if (!VALID_ROLES.includes(user.role))
         return forbidden(res, 'Your account role is not valid. Contact an admin.');

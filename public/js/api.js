@@ -1,4 +1,8 @@
 // ─── API Helpers ──────────────────────────────────────────────────────────────
+// 401 codes that end the session: not signed in, account deleted, or the
+// password was reset (which signs the user out everywhere).
+const SESSION_END_CODES = ['UNAUTHENTICATED', 'ACCOUNT_REMOVED', 'PASSWORD_CHANGED'];
+
 async function apiFetch(url, options = {}) {
     const res = await fetch(url, {
         ...options, credentials: 'include',
@@ -9,8 +13,8 @@ async function apiFetch(url, options = {}) {
     catch { throw new Error(`Unexpected response from server (HTTP ${res.status})`); }
     // Only these 401s mean the session is over. Others (e.g. "Current password
     // is incorrect") are ordinary errors returned to the caller.
-    if (res.status === 401 && body && (body.code === 'ACCOUNT_REMOVED' || body.code === 'UNAUTHENTICATED')) {
-        endSession(body.code === 'ACCOUNT_REMOVED' ? body.message : 'Your session has expired. Please sign in again.');
+    if (res.status === 401 && body && SESSION_END_CODES.includes(body.code)) {
+        endSession(body.code === 'UNAUTHENTICATED' ? 'Your session has expired. Please sign in again.' : body.message);
         throw new Error('Session expired');
     }
     return body;

@@ -21,6 +21,22 @@ const ACCOUNT_REMOVED = Object.freeze({
     message: 'Your account has been deleted or access has been revoked.',
 });
 
+/** Sent to sessions that started before the user's password was reset. */
+const PASSWORD_CHANGED = Object.freeze({
+    code: 'PASSWORD_CHANGED',
+    message: 'Your password was changed. Please sign in again.',
+});
+
+/**
+ * True when `session` started before the user's sessions were invalidated
+ * (`user.sessionsValidAfter`, set by a password reset). Sessions without a
+ * start time (`authAt`) predate this check and count as outdated then.
+ */
+function isSessionOutdated(session, user) {
+    if (!user.sessionsValidAfter) return false;
+    return !(Number(session.authAt) >= Number(user.sessionsValidAfter));
+}
+
 const isValidRole = role => VALID_ROLES.includes(role);
 const canEdit = role => EDITOR_ROLES.includes(role);
 
@@ -41,4 +57,4 @@ function assertActor(data, actorId, allowedRoles) {
     return actor;
 }
 
-module.exports = { ROLES, VALID_ROLES, ASSIGNABLE_ROLES, EDITOR_ROLES, ADMIN_ONLY, ACCOUNT_REMOVED, isValidRole, canEdit, assertActor };
+module.exports = { ROLES, VALID_ROLES, ASSIGNABLE_ROLES, EDITOR_ROLES, ADMIN_ONLY, ACCOUNT_REMOVED, PASSWORD_CHANGED, isValidRole, canEdit, assertActor, isSessionOutdated };

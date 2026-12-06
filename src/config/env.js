@@ -19,25 +19,37 @@ const PORT = parseInt(process.env.PORT || '3000', 10);
 
 // Public base URL used to build links in emails. Never derived from the
 // request's Host header — an attacker could forge it and have reset links
-// point at their own server ("password reset poisoning").
-function resolveAppUrl() {
-    const url = process.env.APP_URL
-        || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`)
+// point at their own server ("password reset poisoning"). Order:
+//   1. APP_URL (explicit, e.g. a custom domain)
+//   2. on a Vercel Preview: that branch's stable URL (VERCEL_BRANCH_URL), so a
+//      Preview's links open the Preview — whose database holds the token —
+//      instead of Production
+//   3. the Vercel production URL
+//   4. localhost for local development
+// The VERCEL_* values are set by Vercel itself, not by the incoming request.
+function resolveAppUrl(e = process.env) {
+    const vercelUrl = host => host && `https://${host}`;
+    const url = e.APP_URL
+        || (e.VERCEL_ENV === 'preview' && vercelUrl(e.VERCEL_BRANCH_URL))
+        || vercelUrl(e.VERCEL_PROJECT_PRODUCTION_URL)
         || `http://localhost:${PORT}`;
     return url.replace(/\/+$/, '');
 }
+
+// Resend's shared test sender works without verifying a domain, but only
+// delivers to the email address that owns the Resend account.
+const RESEND_TEST_SENDER = 'Task Flow <onboarding@resend.dev>';
 
 module.exports = {
     NODE_ENV,
     IS_PRODUCTION,
     PORT,
     APP_URL: resolveAppUrl(),
-    SMTP_HOST: process.env.SMTP_HOST || 'smtp.gmail.com',
-    SMTP_PORT: parseInt(process.env.SMTP_PORT || '465', 10),
-    SMTP_USER: process.env.SMTP_USER || '',
-    // Gmail shows app passwords as "abcd efgh ijkl mnop" — the spaces aren't part of it.
-    SMTP_PASS: (process.env.SMTP_PASS || '').replace(/\s+/g, ''),
-    MAIL_FROM: process.env.MAIL_FROM || '',
+    resolveAppUrl,
+    // Server-side only: never sent to the browser or written to logs.
+    RESEND_API_KEY: (process.env.RESEND_API_KEY || '').trim(),
+    RESEND_FROM_EMAIL: (process.env.RESEND_FROM_EMAIL || '').trim() || RESEND_TEST_SENDER,
+    RESEND_TEST_SENDER,
     SALT_ROUNDS: parseInt(process.env.BCRYPT_ROUNDS || '12', 10),
     SESSION_SECRET: resolveSessionSecret(),
     ADMIN_EMAIL: (process.env.ADMIN_EMAIL || '').toLowerCase().trim(),
