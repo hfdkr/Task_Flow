@@ -35,6 +35,9 @@ function createApp() {
     app.get('/api/health', healthCheck);
     app.use(express.static(PUBLIC_DIR));
 
+    // Profile pictures are sent as data URLs (~200 KB max after the store's
+    // 150 KB image cap); every other route keeps Express's 100 KB default.
+    app.use('/api/account/avatar', express.json({ limit: '256kb' }));
     app.use(express.json());
     app.use(session({
         store: new KVSessionStore(),

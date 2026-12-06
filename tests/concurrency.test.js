@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
+process.env.TEST_OWNER_EMAIL = 'con-owner@example.com'; // workspace Owner for the API-level tests
 const app = require('./testApp');
 const { createStore, DATA_KEY } = require('../src/store/jsonStore');
 const { StoreBusyError, HttpError } = require('../src/utils/errors');
@@ -103,13 +104,12 @@ test('api: 6 simultaneous registrations on an empty store -> all saved, exactly 
     assert.equal(users.length, 6);
 });
 
+// The Owner (OWNER_EMAIL) may write tasks and projects; a stored 'admin' may not.
 async function adminAgent() {
-    const users = await Promise.all([0, 1, 2, 3, 4, 5].map(async i => {
-        const a = client();
-        const r = await a.post('/api/login').send({ email: `con${i}@example.com`, password: 'secret123' });
-        return { a, role: r.body.user && r.body.user.role };
-    }));
-    return users.find(u => u.role === 'admin').a;
+    const a = client();
+    const r = await a.post('/api/register').send(userData('-owner'));
+    if (r.status === 409) await a.post('/api/login').send({ email: 'con-owner@example.com', password: 'secret123' });
+    return a;
 }
 
 test('api: 20 simultaneous task creations -> all 20 saved with unique ids', async () => {

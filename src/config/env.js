@@ -52,6 +52,10 @@ module.exports = {
     RESEND_TEST_SENDER,
     SALT_ROUNDS: parseInt(process.env.BCRYPT_ROUNDS || '12', 10),
     SESSION_SECRET: resolveSessionSecret(),
+    // The workspace Owner (project leader): the account with this email sees all
+    // data and is the only one who can share projects. Unset = no Owner, so no
+    // project data is visible to anyone until it is configured.
+    OWNER_EMAIL: (process.env.OWNER_EMAIL || '').toLowerCase().trim(),
     ADMIN_EMAIL: (process.env.ADMIN_EMAIL || '').toLowerCase().trim(),
     ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || '',
     ADMIN_NAME: process.env.ADMIN_NAME || 'Admin',

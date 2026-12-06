@@ -2,9 +2,10 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const {
-    TREND_PRESETS, resolveTrendRange, chooseGranularity, buildTrendSeries, parseDateInput, daySpan,
-} = require('../public/js/activity-trend');
+const { chooseGranularity, buildTrendSeries } = require('../public/js/activity-trend');
+const DashboardRange = require('../public/js/dashboard-range');
+const { parseDateInput, daySpan } = DashboardRange;
+const resolveTrendRange = (state, now, tasks) => DashboardRange.resolve(state, now, tasks);
 
 // Fixed "now" in local time; tasks are built from local dates too, so the
 // assertions hold in any time zone the tests run in.
@@ -33,7 +34,7 @@ test('presets 7D / 30D / 90D cover exactly that many local days, ending today', 
         assert.equal(series.labels.length, days, `${id}: one point per day`);
         assert.equal(series.created.length, days);
     }
-    assert.deepEqual(TREND_PRESETS.map(p => p.id), ['7d', '30d', '90d', 'custom']);
+    assert.deepEqual(DashboardRange.PRESETS.map(p => p.id), ['7d', '30d', '90d', 'all', 'custom']);
 });
 
 test('counts come from real createdAt / completedAt only', () => {

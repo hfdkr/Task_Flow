@@ -7,10 +7,10 @@ const env = require('../config/env');
 const mailer = require('../services/mailer');
 const { sanitize, isValidEmail } = require('../utils/sanitize');
 const { HttpError, sendError } = require('../utils/errors');
-const { toPublicUser, nextId } = require('../utils/records');
+const { nextId } = require('../utils/records');
 const { readUsers, updateData } = require('../store/jsonStore');
 const { trackSession } = require('../store/userSessions');
-const { ACCOUNT_REMOVED, PASSWORD_CHANGED, isSessionOutdated } = require('../utils/roles');
+const { ACCOUNT_REMOVED, PASSWORD_CHANGED, isSessionOutdated, publicUser } = require('../utils/roles');
 const { safeErrorMessage } = require('../utils/errors');
 const { isRevokedSession } = require('../middleware/auth');
 
@@ -83,7 +83,7 @@ router.post('/register', authLimiter, async (req, res) => {
         });
 
         await startSession(req, user);
-        res.status(201).json({ success: true, user: toPublicUser(user) });
+        res.status(201).json({ success: true, user: publicUser(user) });
     } catch (err) { sendError(res, err, 'Registration failed'); }
 });
 
@@ -98,7 +98,7 @@ router.post('/login', authLimiter, async (req, res) => {
         // Same status and message for "no such email" and "wrong password".
         if (!user || !match) return res.status(401).json({ success: false, message: INVALID_LOGIN_MESSAGE });
         await startSession(req, user);
-        res.json({ success: true, user: toPublicUser(user) });
+        res.json({ success: true, user: publicUser(user) });
     } catch (err) { sendError(res, err, 'Login failed'); }
 });
 
@@ -122,7 +122,7 @@ router.get('/me', async (req, res) => {
         const user = (await readUsers()).find(u => u.id === req.session.userId);
         if (!user) return ended(ACCOUNT_REMOVED);
         if (isSessionOutdated(req.session, user)) return ended(PASSWORD_CHANGED);
-        res.json({ authenticated: true, user: toPublicUser(user) });
+        res.json({ authenticated: true, user: publicUser(user) });
     } catch (err) { sendError(res, err, 'Could not check your session'); }
 });
 

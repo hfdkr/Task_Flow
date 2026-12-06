@@ -144,12 +144,46 @@ function showError(msg) {
 }
 function hideError() { errorBanner.style.display = 'none'; }
 
-// ─── Role helpers (UI only — the server enforces every permission) ───────────
-// admin: everything · edit: create/edit tasks + create projects · member: read-only
-const ROLE_LABELS = { admin: 'Admin', edit: 'Edit', member: 'Member' };
-function isAdmin() { return currentUser?.role === 'admin'; }
-function canEdit() { return currentUser?.role === 'admin' || currentUser?.role === 'edit'; }
+// ─── Role & access helpers (UI only — the server enforces every permission) ──
+// owner: everything, shares projects · admin: account administration ·
+// member: only projects shared with them. Project access: 'owner'|'edit'|'view'.
+const ROLE_LABELS = { owner: 'Owner', admin: 'Admin', member: 'Member' };
+function isOwner() { return currentUser?.role === 'owner'; }
+/** Owner or Admin: may open Admin Settings (accounts). Not project data. */
+function isAdmin() { return currentUser?.role === 'owner' || currentUser?.role === 'admin'; }
 function roleLabel(role) { return ROLE_LABELS[role] || 'Member'; }
+
+let projectAccessByName = {}; // project name -> my access, from /api/projects
+function setProjectAccess(projects) {
+    projectAccessByName = Object.fromEntries(projects.map(p => [p.name, p.myAccess]));
+}
+function hasAnyProjectAccess() { return Object.keys(projectAccessByName).length > 0; }
+function canEditProject(name) { return isOwner() || projectAccessByName[name] === 'edit'; }
+function canCreateTasks() { return isOwner() || Object.values(projectAccessByName).includes('edit'); }
+function canDeleteTasks() { return isOwner(); }
+function editableProjectNames() {
+    return Object.keys(projectAccessByName).filter(canEditProject);
+}
+
+// ─── Avatars ─────────────────────────────────────────────────────────────────
+function initialsOf(name) {
+    return String(name || '?').trim().split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 2) || '?';
+}
+/** Fill `el` with the user's picture, or their initials if they have none. */
+function paintAvatar(el, user) {
+    if (!el || !user) return;
+    if (user.avatarVersion) {
+        el.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = `${API}/account/avatar/${user.id}?v=${encodeURIComponent(user.avatarVersion)}`;
+        img.alt = '';
+        img.className = 'avatar-img';
+        img.onerror = () => { el.textContent = initialsOf(user.name); };
+        el.appendChild(img);
+    } else {
+        el.textContent = initialsOf(user.name);
+    }
+}
 
 // ─── Auth Tab Switcher ────────────────────────────────────────────────────────
 function switchAuthTab(tab) {

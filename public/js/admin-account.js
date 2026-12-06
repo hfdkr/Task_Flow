@@ -13,145 +13,6 @@ async function init() {
     }
 }
 
-// ─── Admin Settings ───────────────────────────────────────────────────────────
-function openSettingsView() {
-    if (isAdmin()) {
-        document.getElementById('settings-locked').style.display = 'none';
-        document.getElementById('settings-content').style.display = 'block';
-        const nameEl  = document.getElementById('settings-name');
-        const emailEl = document.getElementById('settings-email');
-        if (nameEl)  nameEl.value  = currentUser.name  || '';
-        if (emailEl) emailEl.value = currentUser.email || '';
-        renderUsersTable();
-    } else {
-        document.getElementById('settings-locked').style.display = 'flex';
-        document.getElementById('settings-content').style.display = 'none';
-    }
-}
-
-async function renderUsersTable() {
-    const table = document.getElementById('users-table');
-    const badge = document.getElementById('users-count-badge');
-    if (!table) return;
-    table.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:12px 0">Loading…</div>`;
-    try {
-        const data  = await apiFetch(`${API}/admin/users`);
-        const users = data.users || [];
-        if (badge) badge.textContent = `${users.length} user${users.length !== 1 ? 's' : ''}`;
-        if (!users.length) { table.innerHTML = `<p style="color:var(--text-muted);font-size:13px">No users found.</p>`; return; }
-        table.innerHTML = `
-            <div style="display:grid;grid-template-columns:2fr 2fr 100px 100px auto;gap:12px;padding:8px 14px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted)">
-                <span>Name</span><span>Email</span><span>Role</span><span>Joined</span><span></span>
-            </div>`;
-        users.forEach(u => {
-            const isSelf   = u.id === currentUser.id;
-            const initials = u.name.trim().split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
-            const joinDate = new Date(u.createdAt).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
-            const row = document.createElement('div');
-            row.style.cssText = 'display:grid;grid-template-columns:2fr 2fr 100px 100px auto;gap:12px;align-items:center;padding:12px 14px;background:var(--bg-element);border:1px solid var(--border-strong);border-radius:12px';
-            row.innerHTML = `
-                <div style="display:flex;align-items:center;gap:10px;min-width:0">
-                    <div style="width:32px;height:32px;border-radius:50%;background:${isSelf?'var(--brand-dim)':'var(--border-strong)'};border:1px solid ${isSelf?'rgba(108,143,255,0.3)':'transparent'};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:${isSelf?'var(--brand)':'var(--text-light)'};flex-shrink:0">${initials}</div>
-                    <div style="min-width:0">
-                        <div style="font-size:13px;font-weight:600;color:var(--text-main);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(u.name)}${isSelf?' <span style="font-size:10px;color:var(--brand)">(you)</span>':''}</div>
-                    </div>
-                </div>
-                <div style="font-size:13px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(u.email)}</div>
-                <div>${roleControl(u, isSelf)}</div>
-                <div style="font-size:12px;color:var(--text-muted)">${joinDate}</div>
-                <button onclick="adminDeleteUser(${u.id})" ${isSelf?'disabled':''}
-                    style="background:none;border:none;color:${isSelf?'var(--border-strong)':'var(--text-muted)'};font-size:16px;cursor:${isSelf?'not-allowed':'pointer'};padding:4px 8px;border-radius:6px;transition:all 0.18s"
-                    onmouseover="if(!this.disabled)this.style.background='rgba(239,68,68,0.12)';if(!this.disabled)this.style.color='var(--status-danger)'"
-                    onmouseout="this.style.background='none';this.style.color='${isSelf?'var(--border-strong)':'var(--text-muted)'}'">✕</button>`;
-            table.appendChild(row);
-        });
-    } catch (e) {
-        table.innerHTML = `<p style="color:var(--status-danger);font-size:13px">Failed to load users.</p>`;
-    }
-}
-
-// Admin is never offered as a choice: there is exactly one Admin (enforced by
-// the server). The Admin's own row shows a fixed badge. A legacy extra admin
-// (from before the single-admin rule) can be moved down to Member or Edit.
-const ASSIGNABLE_ROLE_OPTIONS = [['member', 'Member'], ['edit', 'Edit']];
-
-function roleControl(u, isSelf) {
-    const uIsAdmin = u.role === 'admin';
-    if (uIsAdmin && isSelf) {
-        return `<span style="display:inline-flex;align-items:center;justify-content:center;width:100%;background:var(--brand-dim);border:1px solid rgba(108,143,255,0.3);color:var(--brand);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600">Admin</span>`;
-    }
-    const isEdit = u.role === 'edit';
-    const color  = uIsAdmin ? 'var(--brand)' : isEdit ? 'var(--status-done)' : 'var(--text-muted)';
-    const bg     = uIsAdmin ? 'var(--brand-dim)' : isEdit ? 'rgba(16,185,129,0.1)' : 'var(--bg-hover)';
-    const legacyAdmin = uIsAdmin ? `<option value="admin" selected disabled>Admin</option>` : '';
-    const options = ASSIGNABLE_ROLE_OPTIONS
-        .map(([value, label]) => `<option value="${value}" ${u.role === value ? 'selected' : ''}>${label}</option>`).join('');
-    return `<select aria-label="Role for ${escapeHtml(u.name)}" onchange="changeUserRole(${u.id}, this.value)"
-        style="background:${bg};border:1px solid var(--border-strong);color:${color};border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;appearance:none;width:100%">
-        ${legacyAdmin}${options}
-    </select>`;
-}
-
-async function changeUserRole(userId, newRole) {
-    try {
-        const res = await apiFetch(`${API}/admin/users/${userId}/role`, { method: 'PUT', body: JSON.stringify({ role: newRole }) });
-        if (!res.success) showError(res.message || 'Failed to change role');
-        // Re-render either way, so a refused change snaps the selector back.
-        await renderUsersTable();
-        await renderMembersPanel();
-    } catch (err) { if (err.message !== 'Session expired') showError('Failed to change role'); }
-}
-
-async function adminDeleteUser(userId) {
-    showDangerModal('<i class="fi fi-rr-trash"></i>', 'Delete User?', 'This will permanently remove their account and sign them out on every device. Tasks they created will remain.', async () => {
-        const res = await apiFetch(`${API}/admin/users/${userId}`, { method: 'DELETE' });
-        if (!res.success) showError(res.message || 'Failed to delete user');
-        else { await renderUsersTable(); await renderMembersPanel(); }
-    });
-}
-
-async function saveMyAccount() {
-    const name   = (document.getElementById('settings-name')?.value || '').trim();
-    const email  = (document.getElementById('settings-email')?.value || '').trim();
-    const newpwd = (document.getElementById('settings-newpwd')?.value || '');
-    const curpwd = (document.getElementById('settings-curpwd')?.value || '');
-    const msg    = document.getElementById('settings-account-msg');
-    const show   = (text, ok) => {
-        if (!msg) return;
-        msg.textContent = text; msg.style.color = ok ? 'var(--status-done)' : 'var(--status-danger)'; msg.style.display = 'block';
-        setTimeout(() => { msg.style.display = 'none'; }, 4000);
-    };
-    if (!name || !email) { show('Name and email are required.', false); return; }
-    if (!curpwd)         { show('Enter your current password to save.', false); return; }
-    try {
-        const res = await apiFetch(`${API}/account`, { method: 'PUT', body: JSON.stringify({ name, email, currentPassword: curpwd, newPassword: newpwd || undefined }) });
-        if (res.success) {
-            currentUser.name  = res.user.name;
-            currentUser.email = res.user.email;
-            updateUserUI();
-            document.getElementById('settings-curpwd').value = '';
-            document.getElementById('settings-newpwd').value = '';
-            show('✓ Account updated successfully.', true);
-        } else { show(res.message || 'Failed to update account.', false); }
-    } catch { show('Server error.', false); }
-}
-
-function adminClearTasks() {
-    showDangerModal('<i class="fi fi-rr-trash"></i>', 'Clear All Tasks?', 'Every task in the workspace will be permanently deleted. This cannot be undone.', async () => {
-        const res = await apiFetch(`${API}/admin/clear-tasks`, { method: 'DELETE' });
-        if (res.success) { showError('✓ All tasks cleared.'); await renderDashboard(); await renderTasks(); }
-        else showError(res.message || 'Failed to clear tasks.');
-    });
-}
-
-function adminResetWorkspace() {
-    showDangerModal('<i class="fi fi-rr-trash"></i>', 'Reset Workspace?', 'All tasks, members and projects will be permanently deleted. User accounts will be kept.', async () => {
-        const res = await apiFetch(`${API}/admin/reset`, { method: 'DELETE' });
-        if (res.success) { showError('✓ Workspace reset.'); await init(); }
-        else showError(res.message || 'Failed to reset workspace.');
-    });
-}
-
 // ─── Danger Modal ─────────────────────────────────────────────────────────────
 let _dangerCallback = null;
 function showDangerModal(icon, title, desc, onConfirm) {
@@ -177,17 +38,24 @@ function openAccountModal() {
     const modal = document.getElementById('account-modal');
     if (!modal || !currentUser) return;
     modal.classList.remove('hidden');
-    const initials   = currentUser.name.trim().split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
-    const bigAv      = document.getElementById('acct-avatar-big');
-    if (bigAv) bigAv.textContent = initials;
+    paintAvatar(document.getElementById('acct-avatar-big'), currentUser);
+    const removeBtn  = document.getElementById('acct-avatar-remove');
+    if (removeBtn) removeBtn.hidden = !currentUser.avatarVersion;
     const headerName = document.getElementById('acct-header-name');
     if (headerName) headerName.textContent = currentUser.name;
     const headerRole = document.getElementById('acct-header-role');
-    if (headerRole) headerRole.innerHTML = isAdmin() ? '<span class="flex items-center gap-1 w-[14px] h-[14px]"><img src="./assets/Icon (2).png" alt="Admin"> Admin</span>' : roleLabel(currentUser.role);
+    if (headerRole) headerRole.textContent = roleLabel(currentUser.role);
     const nameEl  = document.getElementById('acct-name');
     const emailEl = document.getElementById('acct-email');
     if (nameEl)  nameEl.value  = currentUser.name  || '';
-    if (emailEl) emailEl.value = currentUser.email || '';
+    if (emailEl) {
+        emailEl.value = currentUser.email || '';
+        // The Owner is identified by OWNER_EMAIL, so their email is fixed here.
+        emailEl.readOnly = isOwner();
+    }
+    const ownerNote = document.getElementById('acct-email-owner-note');
+    if (ownerNote) ownerNote.hidden = !isOwner();
+    toggleEmailPasswordField();
     const roleEl   = document.getElementById('acct-info-role');
     const joinedEl = document.getElementById('acct-info-joined');
     if (roleEl)   roleEl.textContent   = roleLabel(currentUser.role);
@@ -213,7 +81,7 @@ document.addEventListener('click', e => {
 
 function clearAccountMsgs() {
     ['acct-profile-msg', 'acct-security-msg'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
-    ['acct-cur-pwd', 'acct-new-pwd', 'acct-confirm-pwd'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    ['acct-cur-pwd', 'acct-new-pwd', 'acct-confirm-pwd', 'acct-email-pwd'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     updateStrength('');
 }
 
@@ -236,21 +104,100 @@ function showAccountMsg(panelId, text, ok) {
     if (ok) setTimeout(() => { el.style.display = 'none'; }, 4000);
 }
 
+/** Changing the email needs the current password; show that field only then. */
+function emailIsChanging() {
+    const email = (document.getElementById('acct-email')?.value || '').trim().toLowerCase();
+    return Boolean(currentUser) && email !== '' && email !== currentUser.email;
+}
+function toggleEmailPasswordField() {
+    const row = document.getElementById('acct-email-pwd-row');
+    if (row) row.hidden = !emailIsChanging();
+}
+
 async function saveProfile() {
     const name  = (document.getElementById('acct-name')?.value  || '').trim();
     const email = (document.getElementById('acct-email')?.value || '').trim();
     if (!name)  { showAccountMsg('acct-profile-msg', 'Name is required.', false); return; }
     if (!email) { showAccountMsg('acct-profile-msg', 'Email is required.', false); return; }
+    const body = { name, email };
+    if (emailIsChanging()) {
+        body.currentPassword = document.getElementById('acct-email-pwd')?.value || '';
+        if (!body.currentPassword) { showAccountMsg('acct-profile-msg', 'Enter your current password to change your email.', false); return; }
+    }
     try {
-        const res = await apiFetch(`${API}/account/profile`, { method: 'PUT', body: JSON.stringify({ name, email }) });
+        const res = await apiFetch(`${API}/account/profile`, { method: 'PUT', body: JSON.stringify(body) });
         if (res.success) {
-            currentUser.name = res.user.name; currentUser.email = res.user.email;
-            updateUserUI();
-            const headerName = document.getElementById('acct-header-name'); if (headerName) headerName.textContent = res.user.name;
-            const bigAv = document.getElementById('acct-avatar-big'); if (bigAv) bigAv.textContent = res.user.name.trim().split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+            applyMyUser(res.user);
+            const pwd = document.getElementById('acct-email-pwd'); if (pwd) pwd.value = '';
+            toggleEmailPasswordField();
             showAccountMsg('acct-profile-msg', '✓ Profile saved successfully.', true);
         } else { showAccountMsg('acct-profile-msg', res.message || 'Update failed.', false); }
-    } catch { showAccountMsg('acct-profile-msg', 'Server connection error.', false); }
+    } catch (err) { if (err.message !== 'Session expired') showAccountMsg('acct-profile-msg', 'Server connection error.', false); }
+}
+
+/** Update the signed-in user everywhere it is shown. */
+function applyMyUser(user) {
+    currentUser = { ...currentUser, ...user };
+    updateUserUI();
+    const headerName = document.getElementById('acct-header-name'); if (headerName) headerName.textContent = currentUser.name;
+    paintAvatar(document.getElementById('acct-avatar-big'), currentUser);
+    const removeBtn = document.getElementById('acct-avatar-remove'); if (removeBtn) removeBtn.hidden = !currentUser.avatarVersion;
+}
+
+// ─── Profile picture ──────────────────────────────────────────────────────────
+// Resized in the browser (max 256px, JPEG) before upload, so the stored image
+// stays small; the server re-checks type and size.
+const AVATAR_MAX_PX = 256;
+const AVATAR_JPEG_QUALITY = 0.85;
+
+function resizeImageToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            const scale = Math.min(1, AVATAR_MAX_PX / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff'; // JPEG has no transparency
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+            resolve(canvas.toDataURL('image/jpeg', AVATAR_JPEG_QUALITY));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That file could not be read as an image.')); };
+        img.src = url;
+    });
+}
+
+async function onAvatarFileChosen(input) {
+    const file = input.files && input.files[0];
+    input.value = ''; // allow choosing the same file again
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { showAccountMsg('acct-profile-msg', 'Choose a PNG, JPEG or WebP image.', false); return; }
+    const btn = document.getElementById('acct-avatar-change');
+    if (btn) { btn.disabled = true; btn.textContent = 'Uploading…'; }
+    try {
+        const image = await resizeImageToDataUrl(file);
+        const res = await apiFetch(`${API}/account/avatar`, { method: 'PUT', body: JSON.stringify({ image }) });
+        if (!res.success) { showAccountMsg('acct-profile-msg', res.message || 'Could not save the picture.', false); return; }
+        applyMyUser(res.user);
+        showAccountMsg('acct-profile-msg', '✓ Profile picture updated.', true);
+    } catch (err) {
+        if (err.message !== 'Session expired') showAccountMsg('acct-profile-msg', err.message || 'Could not save the picture.', false);
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Change photo'; }
+    }
+}
+
+async function removeAvatar() {
+    try {
+        const res = await apiFetch(`${API}/account/avatar`, { method: 'DELETE' });
+        if (!res.success) { showAccountMsg('acct-profile-msg', res.message || 'Could not remove the picture.', false); return; }
+        applyMyUser({ ...res.user, avatarVersion: null });
+        showAccountMsg('acct-profile-msg', '✓ Profile picture removed.', true);
+    } catch (err) { if (err.message !== 'Session expired') showAccountMsg('acct-profile-msg', 'Server connection error.', false); }
 }
 
 async function savePassword() {

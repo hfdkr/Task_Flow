@@ -35,6 +35,7 @@ Nothing about the app's features, routes, or frontend changed — only how data 
    - `SESSION_SECRET` — generate one locally with `openssl rand -hex 32`
    - `NODE_ENV` = `production`
    - optionally `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` to auto-create an admin on first boot
+   - `OWNER_EMAIL` — the email of the workspace owner's account (e.g. the project leader). Required: without it nobody can see project data.
    - `RESEND_API_KEY` (from https://resend.com/api-keys) so "Forgot password?" can email reset links, and `RESEND_FROM_EMAIL` (e.g. `Task Flow <noreply@yourdomain.com>`) once your domain is verified in Resend — without it the test sender `onboarding@resend.dev` is used, which only delivers to the Resend account owner's address. Optionally `APP_URL` if you use a custom domain (it defaults to the branch URL on Previews and your Vercel production URL in Production).
 
 5. **Deploy**

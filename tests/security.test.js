@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
+process.env.TEST_OWNER_EMAIL = 'sec-admin@example.com'; // the first account is also the workspace Owner
 const app = require('./testApp');
 const { kv } = require('../src/store/kvClient');
 
@@ -18,7 +19,7 @@ test('setup: admin and two members', async () => {
     const r0 = await admin.post('/api/register').send(userData('admin'));
     const r1 = await memberA.post('/api/register').send(userData('a'));
     const r2 = await memberB.post('/api/register').send(userData('b'));
-    assert.deepEqual([r0.body.user.role, r1.body.user.role, r2.body.user.role], ['admin', 'member', 'member']);
+    assert.deepEqual([r0.body.user.role, r1.body.user.role, r2.body.user.role], ['owner', 'member', 'member']);
     [adminId, memberAId, memberBId] = [r0.body.user.id, r1.body.user.id, r2.body.user.id];
 });
 
@@ -26,7 +27,7 @@ test('setup: admin and two members', async () => {
 test('admin users list contains only public fields', async () => {
     const res = await admin.get('/api/admin/users');
     assert.equal(res.status, 200);
-    for (const u of res.body.users) assert.deepEqual(Object.keys(u).sort(), ['createdAt', 'email', 'id', 'name', 'role']);
+    for (const u of res.body.users) assert.deepEqual(Object.keys(u).sort(), ['avatarVersion', 'createdAt', 'email', 'id', 'name', 'role']);
 });
 
 test('no auth/account response exposes password hashes or security answers', async () => {
@@ -89,8 +90,12 @@ test('tasks: invalid status/priority/title are rejected on create and update, ta
 });
 
 // ── Shared workspace regression ──
-test('shared workspace: both members see the same tasks and projects', async () => {
-    await admin.post('/api/projects').send({ name: 'Shared P' });
+let sharedProjectId;
+test('shared project: both members see the same tasks and projects once it is shared with them', async () => {
+    sharedProjectId = (await admin.post('/api/projects').send({ name: 'Shared P' })).body.project.id;
+    await admin.post('/api/tasks').send({ title: 'In shared', member: 'Sec a', project: 'Shared P' });
+    for (const email of ['sec-a@example.com', 'sec-b@example.com'])
+        assert.equal((await admin.put(`/api/projects/${sharedProjectId}/access`).send({ email, level: 'view' })).status, 200);
     const [ta, tb, pa, pb] = await Promise.all([memberA.get('/api/tasks'), memberB.get('/api/tasks'), memberA.get('/api/projects'), memberB.get('/api/projects')]);
     assert.equal(ta.status, 200);
     assert.ok(ta.body.tasks.length > 0);
@@ -123,15 +128,16 @@ test('permissions: members get 403 on every write, admin succeeds', async () => 
 });
 
 // ── Priority 2: immediate revocation ──
-test('promotion to Edit takes effect immediately (no re-login needed)', async () => {
-    assert.equal((await admin.put(`/api/admin/users/${memberBId}/role`).send({ role: 'edit' })).status, 200);
-    assert.equal((await memberB.post('/api/tasks').send({ title: 'as editor', member: 'x' })).status, 201);
-    assert.equal((await memberB.get('/api/me')).body.user.role, 'edit');
+test('project Edit access takes effect immediately (no re-login needed) and is not a role', async () => {
+    assert.equal((await admin.put(`/api/projects/${sharedProjectId}/access`).send({ email: 'sec-b@example.com', level: 'edit' })).status, 200);
+    assert.equal((await memberB.post('/api/tasks').send({ title: 'as editor', member: 'x', project: 'Shared P' })).status, 201);
+    assert.equal((await memberB.get('/api/me')).body.user.role, 'member');
 });
 
-test('a demoted editor loses edit rights immediately on the existing session', async () => {
-    assert.equal((await admin.put(`/api/admin/users/${memberBId}/role`).send({ role: 'member' })).status, 200);
-    assert.equal((await memberB.post('/api/tasks').send({ title: 'should fail', member: 'x' })).status, 403);
+test('revoked access is lost immediately on the existing session', async () => {
+    assert.equal((await admin.delete(`/api/projects/${sharedProjectId}/access/${memberBId}`)).status, 200);
+    assert.equal((await memberB.post('/api/tasks').send({ title: 'should fail', member: 'x', project: 'Shared P' })).status, 403);
+    assert.ok(!(await memberB.get('/api/tasks')).body.tasks.some(t => t.project === 'Shared P'), 'shared tasks no longer visible');
     assert.equal((await memberB.get('/api/admin/users')).status, 403);
     assert.equal((await memberB.get('/api/me')).body.user.role, 'member');
     assert.equal((await memberB.get('/api/tasks')).status, 200, 'still a member: can read');

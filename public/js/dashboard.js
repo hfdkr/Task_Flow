@@ -179,75 +179,134 @@ function renderProjectChart(byProject) {
 }
 
 // ─── Dashboard Render ─────────────────────────────────────────────────────────
+// Every card, chart and list below uses the SAME period (DashboardRange) and
+// the same stats object, computed from the tasks this user is allowed to see.
 async function renderDashboard() {
-    let tasks, members;
+    let tasks;
     try {
-        [tasks, members] = await Promise.all([fetchTasks(), fetchMembers()]);
+        tasks = await fetchTasks();
         allTasksCache = tasks;
     } catch { return; }
+    renderDashboardFrom(tasks);
+}
 
-    const total  = tasks.length;
-    const todoN  = tasks.filter(t => t.status === 'To Do').length;
-    const progN  = tasks.filter(t => t.status === 'In Progress').length;
-    const doneN  = tasks.filter(t => t.status === 'Done').length;
-    const pct    = total ? Math.round((doneN / total) * 100) : 0;
-    const overdue = tasks.filter(t => isOverdue(t.dueDate, t.status));
+function setDashboardRange(presetId) {
+    DashboardRange.setState({ preset: presetId });
+    syncDashboardRangeControls();
+    if (presetId === 'custom') {
+        const startEl = document.getElementById('dash-range-start');
+        const endEl = document.getElementById('dash-range-end');
+        const today = new Date();
+        if (startEl && !startEl.value) startEl.value = DashboardRange.toDateInputValue(DashboardRange.addDays(today, -29));
+        if (endEl && !endEl.value) endEl.value = DashboardRange.toDateInputValue(today);
+        startEl?.focus();
+        return; // a custom range is applied with the Apply button
+    }
+    renderDashboardFrom(allTasksCache);
+}
 
-    animateCount('ds-total', total);
-    animateCount('ds-rate', pct, '%');
-    animateCount('ds-overdue-count', overdue.length);
-    animateCount('ds-members', members.length);
-    const updatedEl = document.getElementById('ds-updated');
-    if (updatedEl) updatedEl.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-
-    renderStatusChart(todoN, progN, doneN);
-    renderActivityTrend(tasks);
-
-    const high = tasks.filter(t => t.priority === 'High').length;
-    const medium = tasks.filter(t => t.priority === 'Medium').length;
-    const low  = tasks.filter(t => t.priority === 'Low').length;
-    renderPriorityChart(high, medium, low);
-
-    const byMember = {};
-    tasks.forEach(t => { byMember[t.member] = (byMember[t.member] || 0) + 1; });
-    renderMemberChart(byMember);
-
-    const byProject = {};
-    tasks.forEach(t => {
-        const key = t.project || '(no project)';
-        if (!byProject[key]) byProject[key] = { total: 0, done: 0 };
-        byProject[key].total++;
-        if (t.status === 'Done') byProject[key].done++;
+function applyCustomDashboardRange() {
+    DashboardRange.setState({
+        preset: 'custom',
+        customStart: document.getElementById('dash-range-start')?.value || '',
+        customEnd: document.getElementById('dash-range-end')?.value || '',
     });
-    renderProjectChart(byProject);
+    renderDashboardFrom(allTasksCache);
+}
 
+function syncDashboardRangeControls() {
+    const { preset } = DashboardRange.getState();
+    document.querySelectorAll('[data-range-preset]').forEach(btn => {
+        const active = btn.dataset.rangePreset === preset;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+    });
+    const custom = document.getElementById('dash-range-custom');
+    if (custom) custom.hidden = preset !== 'custom';
+    const today = DashboardRange.toDateInputValue(new Date());
+    ['dash-range-start', 'dash-range-end'].forEach(id => { const el = document.getElementById(id); if (el) el.max = today; });
+}
+
+function setDashboardRangeError(message) {
+    const el = document.getElementById('dash-range-error');
+    if (el) el.textContent = message || '';
+}
+
+function renderDashboardFrom(tasks) {
+    syncDashboardRangeControls();
+    const now = new Date();
+    const range = DashboardRange.resolve(DashboardRange.getState(), now, tasks);
+    if (range.error) { setDashboardRangeError(range.error); return; }
+    setDashboardRangeError('');
+    const stats = DashboardRange.computeStats(tasks, range, now);
+
+    const label = document.getElementById('dash-range-label');
+    if (label) label.textContent = DashboardRange.describe(range);
+    renderNoAccessNotice('dash-no-access', tasks);
+
+    animateCount('ds-total', stats.createdCount);
+    animateCount('ds-rate', stats.completionRate, '%');
+    animateCount('ds-overdue-count', stats.overdue.length);
+    animateCount('ds-members', stats.activeMembers);
+    setText('ds-total-sub', 'created in this period');
+    setText('ds-rate-sub', stats.createdCount ? `${stats.createdDoneCount} of ${stats.createdCount} done · ${stats.completedCount} completed in period` : `${stats.completedCount} completed in period`);
+    setText('ds-overdue-sub', 'due in period, still open');
+    setText('ds-members-sub', 'with task activity in period');
+    const updatedEl = document.getElementById('ds-updated');
+    if (updatedEl) updatedEl.textContent = `Updated ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+
+    renderStatusChart(stats.status['To Do'], stats.status['In Progress'], stats.status.Done);
+    renderActivityTrend(tasks, range);
+    renderPriorityChart(stats.priority.High, stats.priority.Medium, stats.priority.Low);
+    renderMemberChart(stats.byMember);
+    renderProjectChart(stats.byProject);
+    renderOverdueList(stats.overdue);
+    renderRecentActivity(stats.recent);
+}
+
+function setText(id, text) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+}
+
+function renderOverdueList(overdue) {
     const overdueList = document.getElementById('overdue-list');
-    if (overdueList) {
-        overdueList.innerHTML = overdue.length === 0
-            ? `<p style="font-size:13px;color:var(--status-done)">✓ No overdue tasks</p>`
-            : overdue.map(t => `
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.2);border-radius:10px">
-                    <div>
-                        <div style="font-size:13px;font-weight:500;color:var(--text-main)">${escapeHtml(t.title)}</div>
-                        <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${escapeHtml(t.member)} · ${escapeHtml(t.project || '—')}</div>
-                    </div>
-                    <span style="font-size:11px;color:var(--status-danger)">⚠ ${new Date(t.dueDate).toLocaleDateString('en-US', { month:'short', day:'numeric' })}</span>
-                </div>`).join('');
-    }
-
-    const recentList = document.getElementById('recent-list');
-    if (recentList) {
-        const sorted = [...tasks].sort((a,b) => new Date(b.updatedAt||b.createdAt) - new Date(a.updatedAt||a.createdAt)).slice(0,5);
-        const statusColors = { 'To Do':'var(--status-todo)', 'In Progress':'var(--status-prog)', 'Done':'var(--status-done)' };
-        recentList.innerHTML = sorted.map(t => `
-            <div style="display:flex;align-items:flex-start;gap:10px">
-                <div style="width:8px;height:8px;border-radius:50%;background:${statusColors[t.status]||'var(--text-muted)'};flex-shrink:0;margin-top:4px"></div>
-                <div style="flex:1">
-                    <div style="font-size:13px;color:var(--text-main);font-weight:500">${escapeHtml(t.title)}</div>
-                    <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${escapeHtml(t.member)} · <span style="color:${statusColors[t.status]}">${t.status}</span> · ${relativeTime(t.updatedAt||t.createdAt)}</div>
+    if (!overdueList) return;
+    overdueList.innerHTML = overdue.length === 0
+        ? `<p style="font-size:13px;color:var(--status-done)">✓ No overdue tasks in this period</p>`
+        : overdue.map(t => `
+            <div class="dash-list-row overdue-row">
+                <div style="min-width:0">
+                    <div class="dash-list-title">${escapeHtml(t.title)}</div>
+                    <div class="dash-list-meta">${escapeHtml(t.member)} · ${escapeHtml(t.project || '—')}</div>
                 </div>
-            </div>`).join('') || `<p style="font-size:13px;color:var(--text-muted)">No activity yet</p>`;
-    }
+                <span style="font-size:11px;color:var(--status-danger);flex-shrink:0">⚠ ${DashboardRange.parseDateInput(t.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+            </div>`).join('');
+}
+
+const ACTIVITY_LABELS = { created: 'created', completed: 'completed', updated: 'updated' };
+const ACTIVITY_COLORS = { created: 'var(--brand)', completed: 'var(--status-done)', updated: 'var(--status-prog)' };
+
+function renderRecentActivity(events) {
+    const recentList = document.getElementById('recent-list');
+    if (!recentList) return;
+    recentList.innerHTML = events.map(e => `
+        <div style="display:flex;align-items:flex-start;gap:10px">
+            <div style="width:8px;height:8px;border-radius:50%;background:${ACTIVITY_COLORS[e.type]};flex-shrink:0;margin-top:4px"></div>
+            <div style="flex:1;min-width:0">
+                <div class="dash-list-title">${escapeHtml(e.task.title)}</div>
+                <div class="dash-list-meta">${escapeHtml(e.task.member)} · <span style="color:${ACTIVITY_COLORS[e.type]}">${ACTIVITY_LABELS[e.type]}</span> · ${relativeTime(e.at.toISOString())}</div>
+            </div>
+        </div>`).join('') || `<p style="font-size:13px;color:var(--text-muted)">No activity in this period</p>`;
+}
+
+/** Shown when nothing has been shared with a non-owner yet. */
+function renderNoAccessNotice(id, tasks) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const nothingShared = !isOwner() && !tasks.length && !hasAnyProjectAccess();
+    el.hidden = !nothingShared;
+    if (nothingShared) el.innerHTML = `<strong>Nothing has been shared with you yet.</strong> Ask the workspace owner to share a project with <span class="no-access-email">${escapeHtml(currentUser?.email || 'your email')}</span>.`;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

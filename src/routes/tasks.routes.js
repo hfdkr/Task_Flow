@@ -1,10 +1,11 @@
 const express = require('express');
-const { requireAuth, requireAdmin, requireEditor } = require('../middleware/auth');
+const { requireAuth, requireOwner } = require('../middleware/auth');
 const { sanitize } = require('../utils/sanitize');
 const { HttpError, sendError } = require('../utils/errors');
 const { nextId } = require('../utils/records');
-const { EDITOR_ROLES, ADMIN_ONLY, assertActor } = require('../utils/roles');
-const { readTasks, updateData } = require('../store/jsonStore');
+const { assertActor, isOwner } = require('../utils/roles');
+const { visibleTasks, canViewTask, canEditTask, accessToProjectName, canWrite } = require('../utils/access');
+const { readData, updateData } = require('../store/jsonStore');
 
 const router = express.Router();
 
@@ -12,6 +13,8 @@ const router = express.Router();
 const TASK_STATUSES   = ['To Do', 'In Progress', 'Done'];
 const TASK_PRIORITIES = ['Low', 'Medium', 'High'];
 const DONE = 'Done';
+// One message for "does not exist" and "not yours", so ids can't be probed.
+const NO_TASK_ACCESS = 'Task not found or you do not have access to it';
 
 const isNonEmptyString = v => typeof v === 'string' && v.trim() !== '';
 const optionalString   = v => v === undefined || v === null || typeof v === 'string';
@@ -44,21 +47,28 @@ function withCompletion(task, previousStatus, now) {
     return { ...rest, completedAt: now };
 }
 
+/** The actor (re-read inside the write) must be able to edit `projectName`. */
+function assertCanWriteProject(d, actorId, projectName) {
+    return assertActor(d, actorId, actor => canWrite(accessToProjectName(d, actor, projectName)),
+        'You do not have edit access to this project');
+}
+
 router.get('/', requireAuth, async (req, res) => {
-    try { res.json({ success: true, tasks: await readTasks() }); }
+    try { res.json({ success: true, tasks: visibleTasks(await readData(), req.userRecord) }); }
     catch (err) { sendError(res, err, 'Failed to load tasks'); }
 });
 
-router.post('/', requireAuth, requireEditor, async (req, res) => {
+router.post('/', requireAuth, async (req, res) => {
     try {
         const { title, member, project, status, priority, description, dueDate } = req.body;
         validateTaskFields(req.body, { partial: false });
+        const projectName = sanitize(project || '');
         const task = await updateData(d => {
-            assertActor(d, req.currentUser.id, EDITOR_ROLES);
+            assertCanWriteProject(d, req.currentUser.id, projectName);
             const now = new Date().toISOString();
             const newTask = withCompletion({
                 id: nextId(d.tasks), title: sanitize(title), member: sanitize(member),
-                project: sanitize(project || ''), description: sanitize(description || ''),
+                project: projectName, description: sanitize(description || ''),
                 dueDate: dueDate || '', status: status || 'To Do', priority: priority || 'Low',
                 createdBy: req.currentUser.id, createdAt: now,
             }, null, now);
@@ -68,15 +78,16 @@ router.post('/', requireAuth, requireEditor, async (req, res) => {
     } catch (err) { sendError(res, err, 'Failed to create task'); }
 });
 
-router.put('/:id', requireAuth, requireEditor, async (req, res) => {
+router.put('/:id', requireAuth, async (req, res) => {
     try {
         const id = parseInt(req.params.id, 10);
         const { title, member, project, status, priority, description, dueDate } = req.body;
         validateTaskFields(req.body, { partial: true });
         const task = await updateData(d => {
-            assertActor(d, req.currentUser.id, EDITOR_ROLES);
+            const actor = assertActor(d, req.currentUser.id, () => true);
             const existing = d.tasks.find(t => t.id === id);
-            if (!existing) throw new HttpError(404, 'Task not found');
+            if (!existing || !canViewTask(d, actor, existing)) throw new HttpError(403, NO_TASK_ACCESS);
+            if (!canEditTask(d, actor, existing)) throw new HttpError(403, 'You do not have edit access to this project');
             const now = new Date().toISOString();
             const merged = {
                 ...existing,
@@ -89,6 +100,8 @@ router.put('/:id', requireAuth, requireEditor, async (req, res) => {
                 ...(priority    !== undefined && { priority }),
                 updatedAt: now,
             };
+            // Moving a task needs edit access to the destination project too.
+            if (merged.project !== existing.project) assertCanWriteProject(d, actor.id, merged.project);
             const updated = withCompletion(merged, existing.status, now);
             return { data: { ...d, tasks: d.tasks.map(t => (t.id === id ? updated : t)) }, result: updated };
         });
@@ -96,11 +109,12 @@ router.put('/:id', requireAuth, requireEditor, async (req, res) => {
     } catch (err) { sendError(res, err, 'Failed to update task'); }
 });
 
-router.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
+// Deleting tasks stays with the Owner (project Edit access cannot delete).
+router.delete('/:id', requireAuth, requireOwner, async (req, res) => {
     try {
         const id = parseInt(req.params.id, 10);
         await updateData(d => {
-            assertActor(d, req.currentUser.id, ADMIN_ONLY);
+            assertActor(d, req.currentUser.id, actor => isOwner(actor));
             if (!d.tasks.some(t => t.id === id)) throw new HttpError(404, 'Task not found');
             return { data: { ...d, tasks: d.tasks.filter(t => t.id !== id) } };
         });

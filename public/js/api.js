@@ -40,7 +40,9 @@ async function fetchProjects()    { return fetchList('/projects', 'projects'); }
 async function createProject(name){ return apiFetch(`${API}/projects`,       { method: 'POST',   body: JSON.stringify({ name }) }); }
 async function removeProject(id)  { return apiFetch(`${API}/projects/${id}`, { method: 'DELETE' }); }
 
+// The account list is admin-only: don't even ask for it otherwise.
 async function fetchAllUsers() {
+    if (!isAdmin()) return [];
     try { const data = await apiFetch(`${API}/admin/users`); return data.users || []; }
     catch { return []; }
 }

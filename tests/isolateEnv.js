@@ -14,6 +14,9 @@ delete process.env.REQUIRE_REDIS;
 // Never send real email from tests, even if the developer's shell has a key.
 delete process.env.RESEND_API_KEY;
 delete process.env.RESEND_FROM_EMAIL;
+// The workspace Owner is whatever the test file chose (TEST_OWNER_EMAIL),
+// never the developer's own OWNER_EMAIL.
+process.env.OWNER_EMAIL = process.env.TEST_OWNER_EMAIL || '';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'taskflow-test-'));
 process.env.SESSION_SECRET = 'test-secret';

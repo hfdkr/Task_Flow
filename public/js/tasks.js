@@ -1,6 +1,6 @@
 // ─── Delete Modal ─────────────────────────────────────────────────────────────
 function askDeleteConfirmation(id) {
-    if (!isAdmin()) return;
+    if (!canDeleteTasks()) return;
     pendingDeleteId = id;
     showDangerModal('<i class="fi fi-rr-trash"></i>', 'Delete Task?', 'This task will be permanently deleted. This cannot be undone.', async () => {
         const result = await removeTask(pendingDeleteId);
@@ -20,7 +20,7 @@ function showModalError(msg) {
 }
 
 async function handleModalSubmit() {
-    if (!canEdit()) return;
+    if (!canCreateTasks()) return;
     const title  = (document.getElementById('modal-title-input')?.value || '').trim();
     const member = (document.getElementById('modal-member-select')?.value || '').trim();
     if (!title || !member) { showModalError('Please fill in the task title and assign a member.'); return; }
@@ -33,6 +33,7 @@ async function handleModalSubmit() {
         priority:    document.getElementById('modal-priority-select')?.value || 'Medium',
         description: (document.getElementById('modal-desc-input')?.value || '').trim(),
     };
+    if (!canEditProject(payload.project)) { showModalError('You do not have edit access to that project.'); return; }
     if (editingTaskId) {
         const result = await updateTask(editingTaskId, payload);
         if (!result.success) { showModalError(result.message || 'Failed to update task'); return; }
@@ -59,10 +60,9 @@ function clearForm() {
 }
 
 async function editTask(id) {
-    if (!canEdit()) return;
     const tasks = await fetchTasks();
     const task  = tasks.find(t => t.id === id);
-    if (!task) return;
+    if (!task || !canEditProject(task.project)) return;
     openTaskModal(task.status);
     document.getElementById('modal-title-input').value   = task.title;
     document.getElementById('modal-desc-input').value    = task.description || '';
@@ -78,7 +78,7 @@ async function editTask(id) {
 
 // ─── Task Modal ───────────────────────────────────────────────────────────────
 function openTaskModal(defaultStatus) {
-    if (!canEdit()) return;
+    if (!canCreateTasks()) return;
     const modal = document.getElementById('task-modal');
     if (!modal) return;
     if (!editingTaskId) {
@@ -104,7 +104,8 @@ document.addEventListener('click', e => {
 });
 
 async function changeStatus(id, newStatus) {
-    if (!canEdit()) return;
+    const t = allTasksCache.find(x => x.id === id);
+    if (!t || !canEditProject(t.project)) return;
     try {
         const result = await updateTask(id, { status: newStatus });
         if (!result.success) showError(result.message || 'Failed to change status');
@@ -182,11 +183,12 @@ function buildFilterButtons(tasks) {
     });
 }
 
-// ─── Drag and Drop — Admin and Edit ───────────────────────────────────────────
+// ─── Drag and Drop — tasks in projects you can edit ───────────────────────────────────────────
 let draggedId = null;
 
 function onDragStart(e, id) {
-    if (!canEdit()) { e.preventDefault(); return; }
+    const t = allTasksCache.find(x => x.id === id);
+    if (!t || !canEditProject(t.project)) { e.preventDefault(); return; }
     draggedId = id; e.currentTarget.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move';
 }
 function onDragEnd(e) {
@@ -195,10 +197,10 @@ function onDragEnd(e) {
 }
 
 document.querySelectorAll('.drop-zone').forEach(zone => {
-    zone.addEventListener('dragover', e => { if (!canEdit() || !draggedId) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; zone.classList.add('drag-over'); });
+    zone.addEventListener('dragover', e => { if (!draggedId) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; zone.classList.add('drag-over'); });
     zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('drag-over'); });
     zone.addEventListener('drop', async e => {
-        if (!canEdit()) return;
+        if (!draggedId) return;
         e.preventDefault(); zone.classList.remove('drag-over');
         const newStatus = zone.dataset.status;
         if (draggedId && newStatus) {
@@ -289,8 +291,11 @@ function showLoadingSkeleton() {
 }
 
 async function renderTasks() {
-    const allTasks = await fetchTasks();
+    // Re-read my project access each time, so a grant or revoke shows up without a reload.
+    const [allTasks, projects] = await Promise.all([fetchTasks(), fetchProjects()]);
+    setProjectAccess(projects);
     allTasksCache = allTasks;
+    renderNoAccessNotice('board-no-access', allTasks);
     buildFilterButtons(allTasks);
     let tasks = activeFilter === 'all' ? allTasks : allTasks.filter(t => t.project === activeFilter);
     if (searchQuery) tasks = tasks.filter(t =>
@@ -300,11 +305,11 @@ async function renderTasks() {
         (t.description && t.description.toLowerCase().includes(searchQuery))
     );
 
-    // ── New Task buttons: Admin and Edit only ──
+    // ── New Task buttons: only with edit access to at least one project ──
     const newTaskBtn = document.querySelector('.primary-action');
-    if (newTaskBtn) newTaskBtn.style.display = canEdit() ? 'flex' : 'none';
+    if (newTaskBtn) newTaskBtn.style.display = canCreateTasks() ? 'flex' : 'none';
     document.querySelectorAll('.kanban-col-add-btn').forEach(btn => {
-        btn.style.display = canEdit() ? 'flex' : 'none';
+        btn.style.display = canCreateTasks() ? 'flex' : 'none';
     });
 
     renderTaskTable(tasks, allTasks);
@@ -376,9 +381,9 @@ function createTaskRow(task) {
     const initials = memberInitials(task.member || '?');
     const dueDate  = formatTableDate(task.dueDate);
     const project  = task.project || 'No project';
-    // Actions column — edit for Admin/Edit, delete for Admin only
-    const editBtn   = canEdit() ? `<button class="icon-action" onclick="editTask(${task.id})" title="Edit task"><i class="fi fi-rr-pencil"></i></button>` : '';
-    const deleteBtn = isAdmin() ? `<button class="icon-action delete" onclick="askDeleteConfirmation(${task.id})" title="Delete task"><i class="fi fi-rr-trash"></i></button>` : '';
+    // Actions column — edit with project Edit access, delete for the Owner only
+    const editBtn   = canEditProject(task.project) ? `<button class="icon-action" onclick="editTask(${task.id})" title="Edit task"><i class="fi fi-rr-pencil"></i></button>` : '';
+    const deleteBtn = canDeleteTasks() ? `<button class="icon-action delete" onclick="askDeleteConfirmation(${task.id})" title="Delete task"><i class="fi fi-rr-trash"></i></button>` : '';
     const actions  = editBtn || deleteBtn
         ? `<div class="table-actions">${editBtn}${deleteBtn}</div>`
         : `<span style="font-size:12px;color:var(--text-muted)">—</span>`;
@@ -411,7 +416,7 @@ function memberColorIndex(name) {
 function createTaskElement(task) {
     const div = document.createElement('div');
     div.className = `task-card${isOverdue(task.dueDate, task.status) ? ' overdue-card' : ''}`;
-    div.draggable = canEdit();
+    div.draggable = canEditProject(task.project);
     div.dataset.id = task.id;
     div.addEventListener('dragstart', e => onDragStart(e, task.id));
     div.addEventListener('dragend',   e => onDragEnd(e));
@@ -423,11 +428,11 @@ function createTaskElement(task) {
     const avatarStyle = `background:${ac.bg};border:1.5px solid ${ac.border};color:${ac.color}`;
     const initials  = memberInitials(task.member);
 
-    // Edit for Admin/Edit, Delete for Admin only
-    const actionBtns = (canEdit() ? `
-        <button onclick="editTask(${task.id})" title="Edit" style="padding:5px 7px;border:1px solid var(--border-strong);border-radius:7px;cursor:pointer;background:none;color:var(--text-muted);font-size:13px;transition:all 0.18s;line-height:1" onmouseover="this.style.background='var(--bg-hover)';this.style.color='var(--brand)'" onmouseout="this.style.background='none';this.style.color='var(--text-muted)'"><i class="fi fi-rr-pen-clip"></i></button>` : '')
-        + (isAdmin() ? `
-        <button onclick="askDeleteConfirmation(${task.id})" title="Delete" style="padding:5px 7px;border:1px solid var(--border-strong);border-radius:7px;cursor:pointer;background:none;color:var(--text-muted);font-size:13px;transition:all 0.18s;line-height:1" onmouseover="this.style.background='rgba(239,68,68,0.12)';this.style.color='var(--status-danger)'" onmouseout="this.style.background='none';this.style.color='var(--text-muted)'"><i class="fi fi-rr-trash"></i></button>` : '');
+    // Edit with project Edit access, Delete for the Owner only
+    const actionBtns = (canEditProject(task.project) ? `
+        <button onclick="editTask(${task.id})" class="card-action" title="Edit" aria-label="Edit task" style="padding:5px 7px;border:1px solid var(--border-strong);border-radius:7px;cursor:pointer;background:none;color:var(--text-muted);font-size:13px;transition:all 0.18s;line-height:1" onmouseover="this.style.background='var(--bg-hover)';this.style.color='var(--brand)'" onmouseout="this.style.background='none';this.style.color='var(--text-muted)'"><i class="fi fi-rr-pen-clip"></i></button>` : '')
+        + (canDeleteTasks() ? `
+        <button onclick="askDeleteConfirmation(${task.id})" class="card-action" title="Delete" aria-label="Delete task" style="padding:5px 7px;border:1px solid var(--border-strong);border-radius:7px;cursor:pointer;background:none;color:var(--text-muted);font-size:13px;transition:all 0.18s;line-height:1" onmouseover="this.style.background='rgba(239,68,68,0.12)';this.style.color='var(--status-danger)'" onmouseout="this.style.background='none';this.style.color='var(--text-muted)'"><i class="fi fi-rr-trash"></i></button>` : '');
 
     div.innerHTML = `
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">

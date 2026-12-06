@@ -100,11 +100,8 @@ function endSession(message) {
 
 function updateUserUI() {
     if (!currentUser) return;
-    const initials = currentUser.name.trim().split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
-    const av = document.getElementById('user-avatar');
-    if (av) av.textContent = initials;
-    const avM = document.getElementById('user-avatar-mini');
-    if (avM) avM.textContent = initials;
+    // Every avatar of the signed-in user: sidebar card, collapsed sidebar, mobile bar.
+    ['user-avatar', 'user-avatar-mini', 'mobile-user-avatar'].forEach(id => paintAvatar(document.getElementById(id), currentUser));
     const nameEl = document.getElementById('user-name');
     if (nameEl) nameEl.textContent = currentUser.name;
     const emailEl = document.getElementById('user-email');
@@ -112,17 +109,14 @@ function updateUserUI() {
     const badge = document.getElementById('user-role-badge');
     if (badge) {
         badge.textContent = roleLabel(currentUser.role);
-        badge.style.display = canEdit() ? 'block' : 'none';
+        badge.style.display = isAdmin() ? 'block' : 'none';
     }
-    const navSettings    = document.getElementById('nav-settings');
-    const mobNavSettings = document.getElementById('mob-nav-settings');
-    if (isAdmin()) {
-        if (navSettings) navSettings.style.display = 'flex';
-        if (mobNavSettings) mobNavSettings.style.display = 'flex';
-    } else {
-        if (navSettings) navSettings.style.display = 'none';
-        if (mobNavSettings) mobNavSettings.style.display = 'none';
-    }
+    // Admin Settings (accounts) is for Owner/Admin. Personal settings ("My Account")
+    // are always available to everyone, on desktop and mobile.
+    ['nav-settings', 'mob-nav-settings'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = isAdmin() ? 'flex' : 'none';
+    });
 }
 
 document.addEventListener('keydown', e => {

@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
+process.env.TEST_OWNER_EMAIL = 'del-admin@example.com';
 const app = require('./testApp');
 const { kv } = require('../src/store/kvClient');
 const { indexKey } = require('../src/store/userSessions');

@@ -142,6 +142,7 @@ Without `RESEND_API_KEY`, "Send reset link" answers that email reset is unavaila
 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Yes, in production | Redis connection, added automatically when you connect Upstash Redis on Vercel. `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` also work. Leave unset locally to use the JSON-file fallback. |
 | `DATA_DIR` | No | Folder for the local JSON-file fallback. Defaults to `./data`. |
 | `BCRYPT_ROUNDS` | No | Defaults to `12`. |
+| `OWNER_EMAIL` | Yes | Email of the workspace **Owner** (project leader). That account sees all data and is the only one who can share projects (by registered email, with View or Edit access), create/delete projects, delete tasks and change roles. Everyone else sees only what the Owner shares with them. If unset, nobody sees project data. On a new, empty database, register this email yourself first. |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | No | If set, an admin account is created on first boot if it doesn't already exist. |
 | `RESEND_API_KEY` | For email password reset | Resend API key used to send "Forgot password?" links. Server-side only. |
 | `RESEND_FROM_EMAIL` | No | Sender, e.g. `Task Flow <noreply@yourdomain.com>` (domain must be verified in Resend). Defaults to the test sender `onboarding@resend.dev`. |
