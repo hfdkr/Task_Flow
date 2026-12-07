@@ -254,7 +254,7 @@ test('a delivery failure still returns the generic answer and leaves no usable t
     const logs = [];
     const realError = console.error;
     let issuedLink = null;
-    mailer.sendPasswordResetEmail = async msg => { issuedLink = msg.link; throw new Error('Resend rejected the email: HTTP 500'); };
+    mailer.sendPasswordResetEmail = async msg => { issuedLink = msg.link; throw new Error('SMTP send failed: EAUTH 535'); };
     console.error = (...a) => logs.push(a.join(' '));
     try {
         const email = await freshUser('undelivered');
@@ -268,7 +268,7 @@ test('a delivery failure still returns the generic answer and leaves no usable t
     assert.ok(!logs.join('\n').includes(token), 'raw token never logged');
 });
 
-test('missing RESEND_API_KEY: every address gets the same 503, nothing is sent', async () => {
+test('SMTP not configured: every address gets the same 503, nothing is sent', async () => {
     const realConfigured = mailer.isConfigured;
     const realError = console.error;
     mailer.isConfigured = () => false;

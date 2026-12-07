@@ -36,7 +36,8 @@ Nothing about the app's features, routes, or frontend changed — only how data 
    - `NODE_ENV` = `production`
    - optionally `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` to auto-create an admin on first boot
    - `OWNER_EMAIL` — the email of the workspace owner's account (e.g. the project leader). Required: without it nobody can see project data.
-   - `RESEND_API_KEY` (from https://resend.com/api-keys) so "Forgot password?" can email reset links, and `RESEND_FROM_EMAIL` (e.g. `Task Flow <noreply@yourdomain.com>`) once your domain is verified in Resend — without it the test sender `onboarding@resend.dev` is used, which only delivers to the Resend account owner's address. Optionally `APP_URL` if you use a custom domain (it defaults to the branch URL on Previews and your Vercel production URL in Production).
+   - Gmail SMTP so "Forgot password?" can email reset links: `SMTP_HOST` = `smtp.gmail.com`, `SMTP_PORT` = `465`, `SMTP_SECURE` = `true`, `SMTP_USER` = the sending Gmail address, `SMTP_APP_PASSWORD` = a Google App Password for it (https://myaccount.google.com/apppasswords — requires 2-Step Verification; mark it **Sensitive**), and `FROM_EMAIL` (e.g. `Task Flow <you@gmail.com>` — must be `SMTP_USER` or a verified Gmail alias). Optionally `APP_URL` if you use a custom domain (it defaults to the branch URL on Previews and your Vercel production URL in Production).
+   - Optional sign-in features: `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` (human verification), `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, and `APPLE_CLIENT_ID` / `APPLE_TEAM_ID` / `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY`. Step-by-step provider setup: [AUTH_SETUP.md](AUTH_SETUP.md).
 
 5. **Deploy**
    Trigger a deploy (push to your connected branch, or click Deploy in the dashboard). Vercel installs dependencies and deploys `api/index.js` as the function serving the whole app, with `public/` served alongside it.

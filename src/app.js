@@ -1,5 +1,4 @@
 const express = require('express');
-const cors = require('cors');
 const path = require('path');
 const session = require('express-session');
 const helmet = require('helmet');
@@ -8,8 +7,10 @@ const KVSessionStore = require('./store/kvSessionStore');
 const { kv, storageInfo } = require('./store/kvClient');
 const { apiNotFound, errorHandler } = require('./middleware/errorHandler');
 const { safeErrorMessage } = require('./utils/errors');
+const { requireSameOrigin } = require('./middleware/sameOrigin');
 
 const authRoutes = require('./routes/auth.routes');
+const oauthRoutes = require('./routes/oauth.routes');
 const taskRoutes = require('./routes/tasks.routes');
 const projectRoutes = require('./routes/projects.routes');
 const memberRoutes = require('./routes/members.routes');
@@ -27,7 +28,9 @@ function createApp() {
     app.set('trust proxy', 1);
 
     app.use(helmet({ contentSecurityPolicy: false }));
-    app.use(cors({ origin: true, credentials: true }));
+    // No CORS: the frontend is served from this same origin, so no other site
+    // needs (or gets) credentialed access to the API.
+    app.use('/api', requireSameOrigin);
 
     // Registered BEFORE the session middleware: neither the health check
     // nor the public page/assets need a session, so they keep working (and
@@ -53,6 +56,7 @@ function createApp() {
     }));
 
     app.use('/api', authRoutes);
+    app.use('/api', oauthRoutes);
     app.use('/api/tasks', taskRoutes);
     app.use('/api/projects', projectRoutes);
     app.use('/api/members', memberRoutes);

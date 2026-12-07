@@ -36,9 +36,75 @@ function resolveAppUrl(e = process.env) {
     return url.replace(/\/+$/, '');
 }
 
-// Resend's shared test sender works without verifying a domain, but only
-// delivers to the email address that owns the Resend account.
-const RESEND_TEST_SENDER = 'Task Flow <onboarding@resend.dev>';
+// Outgoing email (password reset links) through SMTP — Gmail by default.
+// SMTP_APP_PASSWORD is a Google App Password, never the account password.
+// Gmail only sends as the signed-in account (or a verified alias), so the
+// sender defaults to SMTP_USER.
+const DEFAULT_SMTP_HOST = 'smtp.gmail.com';
+const DEFAULT_SMTP_PORT = 465;
+
+function parseSmtpPort(value) {
+    const port = parseInt(value, 10);
+    return Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_SMTP_PORT;
+}
+
+// Implicit TLS on 465; STARTTLS (secure=false) on 587. An explicit
+// SMTP_SECURE=true/false wins; anything else falls back to the port's default.
+function parseSmtpSecure(value, port) {
+    const v = String(value || '').trim().toLowerCase();
+    if (v === 'true' || v === '1') return true;
+    if (v === 'false' || v === '0') return false;
+    return port === 465;
+}
+
+function resolveSmtpConfig(e = process.env) {
+    const port = parseSmtpPort(e.SMTP_PORT);
+    const user = (e.SMTP_USER || '').trim();
+    return {
+        host: (e.SMTP_HOST || '').trim() || DEFAULT_SMTP_HOST,
+        port,
+        secure: parseSmtpSecure(e.SMTP_SECURE, port),
+        user,
+        // Google shows App Passwords as "abcd efgh ijkl mnop"; spaces aren't part of it.
+        pass: (e.SMTP_APP_PASSWORD || '').replace(/\s+/g, ''),
+        from: (e.FROM_EMAIL || '').trim() || (user ? `Task Flow <${user}>` : ''),
+    };
+}
+
+// Cloudflare Turnstile (human verification on sign-in and sign-up). Enforced
+// only when BOTH keys are set, so deploying the code before configuring the
+// keys never locks anyone out. The site key is public; the secret is not.
+function resolveTurnstileConfig(e = process.env) {
+    const siteKey = (e.TURNSTILE_SITE_KEY || '').trim();
+    const secretKey = (e.TURNSTILE_SECRET_KEY || '').trim();
+    return { siteKey, secretKey, enabled: Boolean(siteKey && secretKey) };
+}
+
+// Apple's .p8 key is often pasted into env UIs with literal backslash-n
+// sequences instead of real line breaks.
+const pemFromEnv = value => (value || '').replace(/\\n/g, '\n').trim();
+
+// "Continue with Google" / "Continue with Apple". Each provider is enabled
+// only when all of its settings are present. Redirect URIs are always built
+// from APP_URL (never the request's Host header).
+function resolveOAuthConfig(e = process.env, appUrl = resolveAppUrl(e)) {
+    const google = {
+        clientId: (e.GOOGLE_CLIENT_ID || '').trim(),
+        clientSecret: (e.GOOGLE_CLIENT_SECRET || '').trim(),
+        redirectUri: `${appUrl}/api/auth/google/callback`,
+    };
+    const apple = {
+        clientId: (e.APPLE_CLIENT_ID || '').trim(),      // the Services ID, e.g. com.example.workbase.web
+        teamId: (e.APPLE_TEAM_ID || '').trim(),
+        keyId: (e.APPLE_KEY_ID || '').trim(),
+        privateKey: pemFromEnv(e.APPLE_PRIVATE_KEY),
+        redirectUri: `${appUrl}/api/auth/apple/callback`,
+    };
+    return {
+        google: { ...google, enabled: Boolean(google.clientId && google.clientSecret) },
+        apple: { ...apple, enabled: Boolean(apple.clientId && apple.teamId && apple.keyId && apple.privateKey) },
+    };
+}
 
 module.exports = {
     NODE_ENV,
@@ -47,9 +113,12 @@ module.exports = {
     APP_URL: resolveAppUrl(),
     resolveAppUrl,
     // Server-side only: never sent to the browser or written to logs.
-    RESEND_API_KEY: (process.env.RESEND_API_KEY || '').trim(),
-    RESEND_FROM_EMAIL: (process.env.RESEND_FROM_EMAIL || '').trim() || RESEND_TEST_SENDER,
-    RESEND_TEST_SENDER,
+    SMTP: resolveSmtpConfig(),
+    resolveSmtpConfig,
+    TURNSTILE: resolveTurnstileConfig(),
+    resolveTurnstileConfig,
+    OAUTH: resolveOAuthConfig(),
+    resolveOAuthConfig,
     SALT_ROUNDS: parseInt(process.env.BCRYPT_ROUNDS || '12', 10),
     SESSION_SECRET: resolveSessionSecret(),
     // The workspace Owner (project leader): the account with this email sees all

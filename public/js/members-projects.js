@@ -4,14 +4,14 @@ function closeMembersPanel() { if (membersPanel) membersPanel.classList.add('hid
 if (membersPanel) membersPanel.addEventListener('click', e => { if (e.target === membersPanel) closeMembersPanel(); });
 if (newMemberInput) newMemberInput.addEventListener('keydown', e => { if (e.key === 'Enter') addMember(); });
 
-const AVATAR_COLORS = [
-    { bg: 'rgba(108,143,255,0.18)', border: 'rgba(108,143,255,0.35)', color: '#6c8fff' },
-    { bg: 'rgba(239,68,68,0.15)',   border: 'rgba(239,68,68,0.3)',    color: '#ef6060' },
-    { bg: 'rgba(245,158,11,0.15)',  border: 'rgba(245,158,11,0.3)',   color: '#f59e0b' },
-    { bg: 'rgba(16,185,129,0.15)',  border: 'rgba(16,185,129,0.3)',   color: '#10b981' },
-    { bg: 'rgba(168,85,247,0.15)',  border: 'rgba(168,85,247,0.3)',   color: '#a855f7' },
-    { bg: 'rgba(236,72,153,0.15)',  border: 'rgba(236,72,153,0.3)',   color: '#ec4899' },
-];
+// Six distinct hues; tint, border and text are derived per theme, and the text
+// is blended toward the theme's text color so initials stay readable in both.
+const AVATAR_HUES = ['var(--brand)', '#f43f5e', '#f59e0b', '#10b981', '#a855f7', '#0ea5e9'];
+const AVATAR_COLORS = AVATAR_HUES.map(hue => ({
+    bg: `color-mix(in srgb, ${hue} 16%, transparent)`,
+    border: `color-mix(in srgb, ${hue} 38%, transparent)`,
+    color: `color-mix(in srgb, ${hue} 72%, var(--text-main))`,
+}));
 
 function memberAvatarStyle(idx) {
     const c = AVATAR_COLORS[idx % AVATAR_COLORS.length];
@@ -134,7 +134,7 @@ async function renderProjectsPanel() {
         row.style.cssText = 'display:flex;align-items:center;gap:10px;background:var(--bg-element);border:1px solid var(--border-strong);border-radius:10px;padding:10px 14px';
         row.innerHTML = `
             <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0">
-                <span style="width:30px;height:30px;background:var(--brand-dim);border:1px solid rgba(108,143,255,0.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--brand)">◫</span>
+                <span style="width:30px;height:30px;background:var(--brand-dim);border:1px solid color-mix(in srgb, var(--brand) 20%, transparent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--brand)">◫</span>
                 <span style="font-size:14px;color:var(--text-main);min-width:0;overflow-wrap:anywhere">${escapeHtml(p.name)}</span>
             </div>
             ${projectAccessBadge(p)}

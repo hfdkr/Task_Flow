@@ -5,14 +5,16 @@ const rateLimit = require('express-rate-limit');
 const { kv } = require('../store/kvClient');
 const env = require('../config/env');
 const mailer = require('../services/mailer');
-const { sanitize, isValidEmail } = require('../utils/sanitize');
+const { sanitize, isValidEmail, normalizeEmail } = require('../utils/sanitize');
 const { HttpError, sendError } = require('../utils/errors');
 const { nextId } = require('../utils/records');
 const { readUsers, updateData } = require('../store/jsonStore');
-const { trackSession } = require('../store/userSessions');
 const { ACCOUNT_REMOVED, PASSWORD_CHANGED, isSessionOutdated, publicUser } = require('../utils/roles');
 const { safeErrorMessage } = require('../utils/errors');
 const { isRevokedSession } = require('../middleware/auth');
+const { startSession, authLimiter } = require('../services/authSession');
+const { requireHuman } = require('../services/turnstile');
+const { linkedProviders } = require('../services/oauthAccounts');
 
 const router = express.Router();
 
@@ -24,42 +26,18 @@ const isNonEmptyString = v => typeof v === 'string' && v.trim() !== '';
 let dummyHashPromise;
 const dummyHash = () => (dummyHashPromise ||= bcrypt.hash('taskflow-timing-equalizer', env.SALT_ROUNDS));
 
-// New session ID on every login/registration (prevents session fixation),
-// then store the identity on the fresh session and index it under the user,
-// so deleting the user can destroy all of their sessions at once.
-function startSession(req, user) {
-    return new Promise((resolve, reject) => {
-        req.session.regenerate(err => {
-            if (err) return reject(err);
-            req.session.userId      = user.id;
-            req.session.userName    = user.name;
-            req.session.userEmail   = user.email;
-            req.session.userRole    = user.role;
-            req.session.userCreated = user.createdAt;
-            req.session.authAt      = Date.now(); // compared with user.sessionsValidAfter
-            trackSession(user.id, req.sessionID).then(resolve, reject);
-        });
-    });
-}
-
-const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 20,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { success: false, message: 'Too many attempts. Please try again later.' },
-});
-
-router.post('/register', authLimiter, async (req, res) => {
+// Sign-up and sign-in also require Cloudflare Turnstile when it is configured
+// (services/turnstile.js); the check runs before any password hashing.
+router.post('/register', authLimiter, requireHuman('register'), async (req, res) => {
     try {
         const { name, email, password, securityQuestion, securityAnswer } = req.body;
         if (!isNonEmptyString(name))                              return res.status(400).json({ success: false, message: 'Name is required' });
-        if (typeof email !== 'string' || !isValidEmail(email))    return res.status(400).json({ success: false, message: 'Valid email is required' });
+        const emailLower = normalizeEmail(email);
+        if (!isValidEmail(emailLower))                            return res.status(400).json({ success: false, message: 'Valid email is required' });
         if (typeof password !== 'string' || password.length < 6) return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
         if (!isNonEmptyString(securityQuestion)) return res.status(400).json({ success: false, message: 'Please choose a security question' });
         if (!isNonEmptyString(securityAnswer))   return res.status(400).json({ success: false, message: 'Please answer your security question' });
 
-        const emailLower = email.toLowerCase().trim();
         const DUPLICATE  = 'An account with this email already exists';
         // Cheap early exit before hashing; re-checked atomically below.
         if ((await readUsers()).some(u => u.email === emailLower)) return res.status(409).json({ success: false, message: DUPLICATE });
@@ -87,12 +65,12 @@ router.post('/register', authLimiter, async (req, res) => {
     } catch (err) { sendError(res, err, 'Registration failed'); }
 });
 
-router.post('/login', authLimiter, async (req, res) => {
+router.post('/login', authLimiter, requireHuman('login'), async (req, res) => {
     try {
         const { email, password } = req.body;
         if (!isNonEmptyString(email) || typeof password !== 'string' || !password)
             return res.status(400).json({ success: false, message: 'Email and password are required' });
-        const emailLower = email.toLowerCase().trim();
+        const emailLower = normalizeEmail(email);
         const user  = (await readUsers()).find(u => u.email === emailLower);
         const match = await bcrypt.compare(password, user ? user.password : await dummyHash());
         // Same status and message for "no such email" and "wrong password".
@@ -122,7 +100,7 @@ router.get('/me', async (req, res) => {
         const user = (await readUsers()).find(u => u.id === req.session.userId);
         if (!user) return ended(ACCOUNT_REMOVED);
         if (isSessionOutdated(req.session, user)) return ended(PASSWORD_CHANGED);
-        res.json({ authenticated: true, user: publicUser(user) });
+        res.json({ authenticated: true, user: publicUser(user), linkedProviders: linkedProviders(user) });
     } catch (err) { sendError(res, err, 'Could not check your session'); }
 });
 
@@ -153,7 +131,7 @@ const resetCooldownKey   = email => `resetmail:${email}`;
 const resetDailyCountKey = email => `resetmail-day:${email}`;
 const sqFailuresKey      = email => `sqfail:${email}`;
 const passwordFingerprint = hash => sha256(hash).slice(0, 16);
-const EMAIL_SENT_MESSAGE = 'If an account exists for that email, a reset link is on its way. Check your inbox (and spam folder).';
+const EMAIL_SENT_MESSAGE = 'If an account exists with this email, you will receive a password reset link.';
 const RESET_INVALID = { code: 'RESET_TOKEN_INVALID', message: 'This reset link is invalid or has already been used. Please request a new one.' };
 const RESET_EXPIRED = { code: 'RESET_TOKEN_EXPIRED', message: 'This reset link has expired. Please request a new one.' };
 
@@ -187,11 +165,11 @@ const resetEmailLimiter = rateLimit({
 router.post('/forgot-password/email', resetEmailLimiter, async (req, res) => {
     const generic = () => res.json({ success: true, message: EMAIL_SENT_MESSAGE });
     try {
-        const email = (req.body.email || '').toString().toLowerCase().trim();
-        if (!email || !isValidEmail(email)) return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
+        const email = normalizeEmail(req.body.email);
+        if (!isValidEmail(email)) return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
         if (!mailer.isConfigured()) {
             // Configuration problem, reported identically for every address.
-            console.error('[TaskFlow] Password reset email requested but RESEND_API_KEY is not set.');
+            console.error('[TaskFlow] Password reset email requested but SMTP is not configured (SMTP_USER / SMTP_APP_PASSWORD).');
             return res.status(503).json({ success: false, message: 'Email reset is temporarily unavailable. Please use your security question instead.' });
         }
 
@@ -224,29 +202,49 @@ router.post('/forgot-password/email', resetEmailLimiter, async (req, res) => {
     }
 });
 
+// The security-question flow must not reveal which emails have accounts.
+// For an unknown email (or an account without a question, e.g. one created
+// with Google/Apple) it shows a decoy: one of the sign-up questions, picked by
+// a keyed hash of the email so the same address always gets the same one.
+// Answers to a decoy are always "incorrect", take as long as a real check,
+// and count towards the same per-email lockout.
+const SIGNUP_QUESTIONS = [
+    'What is your favorite car?',
+    'What is your favorite color?',
+    'What is the name of your first pet?',
+    "What is your mother's maiden name?",
+    'What city were you born in?',
+].map(sanitize); // stored questions are HTML-escaped, so decoys must be too
+
+function decoyQuestion(email) {
+    const digest = crypto.createHmac('sha256', env.SESSION_SECRET).update(`sq-decoy:${email}`).digest();
+    return SIGNUP_QUESTIONS[digest.readUInt32BE(0) % SIGNUP_QUESTIONS.length];
+}
+
+const hasSecurityQuestion = user => Boolean(user && user.securityQuestion && user.securityAnswer);
+
 router.get('/forgot-password/question', authLimiter, async (req, res) => {
     try {
-        const email = (req.query.email || '').toString().toLowerCase().trim();
-        if (!email || !isValidEmail(email)) return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
+        const email = normalizeEmail(req.query.email);
+        if (!isValidEmail(email)) return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
         const user = (await readUsers()).find(u => u.email === email);
-        if (!user) return res.status(404).json({ success: false, message: 'No account found with that email.' });
-        if (!user.securityQuestion || !user.securityAnswer) return res.status(404).json({ success: false, message: 'No security question set for this account.' });
-        res.json({ success: true, question: user.securityQuestion });
+        res.json({ success: true, question: hasSecurityQuestion(user) ? user.securityQuestion : decoyQuestion(email) });
     } catch (err) { res.status(500).json({ success: false, message: 'Something went wrong.' }); }
 });
 
 router.post('/forgot-password/verify', authLimiter, async (req, res) => {
     try {
-        const email  = (req.body.email  || '').toString().toLowerCase().trim();
-        const answer = (req.body.answer || '').toString().trim().toLowerCase();
-        if (!email || !answer) return res.status(400).json({ success: false, message: 'Email and answer are required.' });
+        const email  = normalizeEmail(req.body.email);
+        const answer = typeof req.body.answer === 'string' ? req.body.answer.trim().toLowerCase() : '';
+        if (!isValidEmail(email) || !answer) return res.status(400).json({ success: false, message: 'Email and answer are required.' });
         // Per-account lockout in KV, so guessing can't be spread across IPs or instances.
         if (Number(await kv.get(sqFailuresKey(email))) >= SQ_MAX_FAILURES)
             return res.status(429).json({ success: false, message: 'Too many wrong answers. Try again in 15 minutes, or reset by email.' });
-        const user = (await readUsers()).find(u => u.email === email);
-        if (!user || !user.securityAnswer) return res.status(404).json({ success: false, message: 'No account found with that email.' });
-        const match = await bcrypt.compare(answer, user.securityAnswer);
-        if (!match) {
+        const found = (await readUsers()).find(u => u.email === email);
+        const user = hasSecurityQuestion(found) ? found : null;
+        // Always one bcrypt comparison, so unknown emails take as long as wrong answers.
+        const match = await bcrypt.compare(answer, user ? user.securityAnswer : await dummyHash());
+        if (!user || !match) {
             await bumpCounter(sqFailuresKey(email), SQ_LOCKOUT_SECONDS);
             return res.status(401).json({ success: false, message: 'Incorrect answer. Please try again.' });
         }

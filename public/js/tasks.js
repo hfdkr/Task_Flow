@@ -344,16 +344,19 @@ function formatDate(dueDate, status) {
     return `<span style="font-size:11px;color:${color}">${icon}${label}${overdue ? ' · Overdue' : ''}</span>`;
 }
 
+// Pill colors come from the theme's status tokens, so they read well in both themes.
+const tint = (token, bg, border) => `background:color-mix(in srgb, var(${token}) ${bg}%, transparent);border:1px solid color-mix(in srgb, var(${token}) ${border}%, transparent);color:var(${token})`;
+
 function priorityStyle(p) {
-    if (p === 'High')   return 'background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.25);color:var(--status-danger)';
-    if (p === 'Medium') return 'background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.25);color:var(--status-prog)';
-    return 'background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);color:var(--status-done)';
+    if (p === 'High')   return tint('--status-danger', 12, 30);
+    if (p === 'Medium') return tint('--status-prog', 12, 30);
+    return tint('--status-done', 12, 30);
 }
 
 function statusStyle(status) {
-    if (status === 'Done')        return 'background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.28);color:#4ade80';
-    if (status === 'In Progress') return 'background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.32);color:#fbbf24';
-    return 'background:rgba(79,142,247,0.16);border:1px solid rgba(79,142,247,0.32);color:#65a3ff';
+    if (status === 'Done')        return tint('--status-done', 14, 32);
+    if (status === 'In Progress') return tint('--status-prog', 14, 32);
+    return tint('--status-todo', 14, 32);
 }
 
 function renderTaskTable(tasks, allTasks) {
@@ -392,7 +395,7 @@ function createTaskRow(task) {
             <td><div class="table-task-title">${escapeHtml(task.title)}</div></td>
             <td><span class="pill status-pill" style="${statusStyle(task.status)}">${escapeHtml(statusLabel(task.status))}</span></td>
             <td><span class="pill priority-pill" style="${priorityStyle(task.priority)}">${escapeHtml(task.priority)}</span></td>
-            <td><div class="member-cell"><span class="member-avatar" style="background:${ac.color};">${escapeHtml(initials)}</span><span>${escapeHtml(task.member)}</span></div></td>
+            <td><div class="member-cell"><span class="member-avatar" style="background:${ac.bg};border:1px solid ${ac.border};color:${ac.color}">${escapeHtml(initials)}</span><span>${escapeHtml(task.member)}</span></div></td>
             <td>${escapeHtml(project)}</td>
             <td><span class="table-date"><i class="fi fi-rr-calendar"></i>${dueDate}</span></td>
             <td>${actions}</td>
@@ -408,9 +411,15 @@ function formatTableDate(dueDate) {
 
 function memberColorIndex(name) {
     name = String(name || '?');
-    let hash = 0;
-    for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-    return Math.abs(hash) % AVATAR_COLORS.length;
+    // FNV-1a + finalizer spreads names evenly across the palette (the old *31
+    // hash reduced to "sum of char codes mod 6", so many names shared one color).
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < name.length; i++) { hash ^= name.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+    // MurmurHash3 finalizer: mixes the high bits into the low ones used by %.
+    hash ^= hash >>> 16; hash = Math.imul(hash, 0x85ebca6b);
+    hash ^= hash >>> 13; hash = Math.imul(hash, 0xc2b2ae35);
+    hash ^= hash >>> 16;
+    return (hash >>> 0) % AVATAR_COLORS.length;
 }
 
 function createTaskElement(task) {
@@ -432,7 +441,7 @@ function createTaskElement(task) {
     const actionBtns = (canEditProject(task.project) ? `
         <button onclick="editTask(${task.id})" class="card-action" title="Edit" aria-label="Edit task" style="padding:5px 7px;border:1px solid var(--border-strong);border-radius:7px;cursor:pointer;background:none;color:var(--text-muted);font-size:13px;transition:all 0.18s;line-height:1" onmouseover="this.style.background='var(--bg-hover)';this.style.color='var(--brand)'" onmouseout="this.style.background='none';this.style.color='var(--text-muted)'"><i class="fi fi-rr-pen-clip"></i></button>` : '')
         + (canDeleteTasks() ? `
-        <button onclick="askDeleteConfirmation(${task.id})" class="card-action" title="Delete" aria-label="Delete task" style="padding:5px 7px;border:1px solid var(--border-strong);border-radius:7px;cursor:pointer;background:none;color:var(--text-muted);font-size:13px;transition:all 0.18s;line-height:1" onmouseover="this.style.background='rgba(239,68,68,0.12)';this.style.color='var(--status-danger)'" onmouseout="this.style.background='none';this.style.color='var(--text-muted)'"><i class="fi fi-rr-trash"></i></button>` : '');
+        <button onclick="askDeleteConfirmation(${task.id})" class="card-action" title="Delete" aria-label="Delete task" style="padding:5px 7px;border:1px solid var(--border-strong);border-radius:7px;cursor:pointer;background:none;color:var(--text-muted);font-size:13px;transition:all 0.18s;line-height:1" onmouseover="this.style.background='color-mix(in srgb, var(--status-danger) 12%, transparent)';this.style.color='var(--status-danger)'" onmouseout="this.style.background='none';this.style.color='var(--text-muted)'"><i class="fi fi-rr-trash"></i></button>` : '');
 
     div.innerHTML = `
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">

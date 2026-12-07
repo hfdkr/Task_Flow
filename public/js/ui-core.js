@@ -99,7 +99,7 @@ function switchView(name) {
     document.querySelectorAll('.mobile-nav-item').forEach(n => n.classList.remove('active'));
     const mobileNav = document.getElementById('mob-nav-' + name);
     if (mobileNav) mobileNav.classList.add('active');
-    const titles = { dashboard: 'Dashboard', kanban: 'Kanban Board', settings: 'Settings' };
+    const titles = { dashboard: 'Dashboard', kanban: 'Task Board', settings: 'Settings' };
     const titleEl = document.getElementById('page-title');
     if (titleEl) titleEl.textContent = titles[name] || name;
     if (name === 'dashboard') renderDashboard();
@@ -190,11 +190,10 @@ function switchAuthTab(tab) {
     const isSignin = tab === 'signin';
     document.getElementById('form-signin').style.display = isSignin ? 'block' : 'none';
     document.getElementById('form-signup').style.display = isSignin ? 'none' : 'block';
-    document.getElementById('tab-signin').style.background = isSignin ? 'var(--brand)' : 'transparent';
-    document.getElementById('tab-signin').style.color = isSignin ? 'white' : 'var(--text-muted)';
-    document.getElementById('tab-signup').style.background = isSignin ? 'transparent' : 'var(--brand)';
-    document.getElementById('tab-signup').style.color = isSignin ? 'var(--text-muted)' : 'white';
+    document.getElementById('tab-signin').classList.toggle('is-active', isSignin);
+    document.getElementById('tab-signup').classList.toggle('is-active', !isSignin);
     document.getElementById('auth-subtitle').textContent = isSignin ? 'Welcome back — sign in to continue' : 'Create your free account to get started';
+    if (typeof updateSocialBlock === 'function') updateSocialBlock(isSignin);
     setAuthError('signin', ''); setAuthError('signup', '');
 }
 
@@ -205,8 +204,8 @@ function setAuthError(form, msg) {
     el.style.display = msg ? 'block' : 'none';
     if (msg && !msg.startsWith('✓')) {
         el.style.color = 'var(--status-danger)';
-        el.style.background = 'rgba(239,68,68,0.08)';
-        el.style.border = '1px solid rgba(239,68,68,0.2)';
+        el.style.background = 'color-mix(in srgb, var(--status-danger) 8%, transparent)';
+        el.style.border = '1px solid color-mix(in srgb, var(--status-danger) 20%, transparent)';
     }
 }
 
@@ -235,7 +234,7 @@ function updateStrength(val) {
     if (val.length >= 10) score++;
     if (/[A-Z]/.test(val) && /[0-9]/.test(val)) score++;
     if (/[^A-Za-z0-9]/.test(val)) score++;
-    const colors = ['', '#ef4444', '#f59e0b', '#6c8fff', '#10b981'];
+    const colors = ['', 'var(--status-danger)', 'var(--status-prog)', 'var(--brand)', 'var(--status-done)'];
     const labels = ['', 'Weak', 'Fair', 'Good', 'Strong 💪'];
     bars.forEach((b, i) => { b.style.background = i < score ? (colors[score] || 'var(--border-strong)') : 'var(--border-strong)'; });
     label.textContent = val.length ? labels[score] : '';

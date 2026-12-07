@@ -65,7 +65,7 @@ function renderStatusChart(todoN, progN, doneN) {
             labels: ['To Do', 'In Progress', 'Done'],
             datasets: [{
                 data: [todoN, progN, doneN],
-                backgroundColor: [cssVar('--status-todo'), cssVar('--status-prog'), cssVar('--status-done')],
+                backgroundColor: [cssVar('--chart-todo'), cssVar('--chart-prog'), cssVar('--chart-done')],
                 borderColor: cssVar('--bg-surface'),
                 borderWidth: 2,
                 hoverOffset: 6,
@@ -88,7 +88,7 @@ function renderStatusChart(todoN, progN, doneN) {
                 ctx.save();
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.font = "800 24px Syne, sans-serif";
+                ctx.font = "800 24px 'Plus Jakarta Sans', sans-serif";
                 ctx.fillStyle = cssVar('--text-main');
                 ctx.fillText(String(total), cx, cy - 8);
                 ctx.font = "11px 'DM Sans', sans-serif";
@@ -110,7 +110,7 @@ function renderPriorityChart(high, medium, low) {
             labels: ['High', 'Medium', 'Low'],
             datasets: [{
                 data: [high, medium, low],
-                backgroundColor: [cssVar('--status-danger'), cssVar('--status-prog'), cssVar('--status-done')],
+                backgroundColor: [cssVar('--chart-danger'), cssVar('--chart-prog'), cssVar('--chart-done')],
                 borderRadius: 6,
                 maxBarThickness: 56,
             }],
@@ -163,7 +163,7 @@ function renderProjectChart(byProject) {
         data: {
             labels: entries.map(([name]) => name),
             datasets: [
-                { label: 'Done', data: entries.map(([, d]) => d.done), backgroundColor: cssVar('--status-done'), borderRadius: 4, maxBarThickness: 18 },
+                { label: 'Done', data: entries.map(([, d]) => d.done), backgroundColor: cssVar('--chart-done'), borderRadius: 4, maxBarThickness: 18 },
                 { label: 'Remaining', data: entries.map(([, d]) => d.total - d.done), backgroundColor: cssVar('--border-strong'), borderRadius: 4, maxBarThickness: 18 },
             ],
         },

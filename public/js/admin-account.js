@@ -66,6 +66,7 @@ function openAccountModal() {
     if (sidebarChk) sidebarChk.checked = localStorage.getItem('tf-sidebar') === 'collapsed';
     switchAccountTab('profile');
     clearAccountMsgs();
+    renderConnectedAccounts();
 }
 
 function closeAccountModal() {
@@ -99,8 +100,8 @@ function showAccountMsg(panelId, text, ok) {
     if (!el) return;
     el.textContent = text; el.style.display = 'block';
     el.style.color      = ok ? 'var(--status-done)'        : 'var(--status-danger)';
-    el.style.background = ok ? 'rgba(16,185,129,0.08)'     : 'rgba(239,68,68,0.08)';
-    el.style.border     = `1px solid ${ok ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)'}`;
+    el.style.background = ok ? 'color-mix(in srgb, var(--status-done) 8%, transparent)'     : 'color-mix(in srgb, var(--status-danger) 8%, transparent)';
+    el.style.border     = `1px solid ${ok ? 'color-mix(in srgb, var(--status-done) 20%, transparent)' : 'color-mix(in srgb, var(--status-danger) 20%, transparent)'}`;
     if (ok) setTimeout(() => { el.style.display = 'none'; }, 4000);
 }
 

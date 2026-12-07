@@ -1,17 +1,17 @@
-// Outgoing email through Resend's HTTPS API (https://resend.com/docs/api-reference/emails/send-email).
+// Outgoing email over SMTP with Nodemailer (Gmail by default: smtp.gmail.com:465, TLS).
 //
-// Uses the built-in fetch, so no extra dependency. The API key comes only from
-// the server environment (RESEND_API_KEY); it is never sent to the browser and
-// never written to logs or error messages.
+// Credentials come only from the server environment (SMTP_USER and
+// SMTP_APP_PASSWORD); they are never sent to the browser and never written to
+// logs or error messages. Nodemailer's own logger/debug output stays off.
 //
 // Routes call these through the module object (mailer.sendPasswordResetEmail)
 // rather than destructuring, so tests can swap in a fake sender.
 
+const nodemailer = require('nodemailer');
 const env = require('../config/env');
-const { safeErrorMessage } = require('../utils/errors');
 
-const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const SEND_TIMEOUT_MS = 10 * 1000;
+const MAX_DETAIL_LENGTH = 200;
 
 /** A send failure whose message is safe to log (no key, no link, no token). */
 class EmailDeliveryError extends Error {
@@ -51,38 +51,62 @@ function resetEmailText(name, link, minutes) {
         `If you didn't ask for this, ignore this email — your password won't change.`;
 }
 
+// Only Nodemailer's structured fields (error code, SMTP reply code and the
+// server's reply text) go into the message; the password and user name are
+// redacted in case a server ever echoes them back.
+function describeSmtpError(err, secrets) {
+    const parts = [err && err.code, err && err.responseCode, err && (err.response || err.message)]
+        .filter(v => v !== undefined && v !== null && v !== '')
+        .map(String);
+    let detail = parts.join(' ').replace(/\s+/g, ' ').trim() || 'unknown error';
+    for (const secret of secrets) {
+        if (secret) detail = detail.split(secret).join('<redacted>');
+    }
+    return detail.slice(0, MAX_DETAIL_LENGTH);
+}
+
 /**
- * @param {{ apiKey: string, from: string, fetchImpl?: typeof fetch }} config
+ * @param {{ host: string, port: number, secure: boolean, user: string, pass: string, from: string,
+ *           createTransport?: (options: object) => { sendMail: (mail: object) => Promise<{ messageId?: string }> } }} config
  */
-function createMailer({ apiKey, from, fetchImpl = (...args) => fetch(...args) }) {
-    const isConfigured = () => Boolean(apiKey);
+function createMailer({ host, port, secure, user, pass, from, createTransport = options => nodemailer.createTransport(options) }) {
+    const isConfigured = () => Boolean(host && user && pass && from);
+    let transport = null;
+
+    // Created on first use, so an unconfigured server never opens a connection.
+    function getTransport() {
+        if (!transport) {
+            transport = createTransport({
+                host,
+                port,
+                secure,
+                auth: { user, pass },
+                // Refuse to downgrade: on 587 (secure=false) STARTTLS is mandatory.
+                requireTLS: !secure,
+                connectionTimeout: SEND_TIMEOUT_MS,
+                greetingTimeout: SEND_TIMEOUT_MS,
+                socketTimeout: SEND_TIMEOUT_MS,
+                logger: false,
+                debug: false,
+            });
+        }
+        return transport;
+    }
 
     async function sendEmail({ to, subject, html, text }) {
-        let res;
         try {
-            res = await fetchImpl(RESEND_ENDPOINT, {
-                method: 'POST',
-                headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ from, to: [to], subject, html, text }),
-                signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-            });
+            const info = await getTransport().sendMail({ from, to, subject, html, text });
+            return { id: (info && info.messageId) || null };
         } catch (err) {
-            throw new EmailDeliveryError(`Resend request failed: ${safeErrorMessage(err)}`);
+            throw new EmailDeliveryError(`SMTP send failed: ${describeSmtpError(err, [pass, user])}`);
         }
-        if (!res.ok) {
-            // Resend's error body has { name, message }; it never echoes the key.
-            let detail = '';
-            try { const body = await res.json(); detail = `${body.name || ''} ${body.message || ''}`.trim(); } catch { /* non-JSON error body */ }
-            throw new EmailDeliveryError(`Resend rejected the email: HTTP ${res.status}${detail ? ` (${detail.slice(0, 200)})` : ''}`);
-        }
-        const body = await res.json().catch(() => ({}));
-        return { id: body.id || null };
     }
 
     async function sendPasswordResetEmail({ to, name, link, expiresInMinutes }) {
-        // Raw reset links/tokens are never logged, not even locally: without a
-        // key the email simply isn't sent (set RESEND_API_KEY to test locally).
-        if (!isConfigured()) throw new EmailDeliveryError('RESEND_API_KEY is not set');
+        // Raw reset links/tokens are never logged, not even locally: without
+        // credentials the email simply isn't sent (set SMTP_USER and
+        // SMTP_APP_PASSWORD to test locally).
+        if (!isConfigured()) throw new EmailDeliveryError('SMTP is not configured (SMTP_USER / SMTP_APP_PASSWORD)');
         return sendEmail({
             to,
             subject: 'Reset your Task Flow password',
@@ -94,12 +118,11 @@ function createMailer({ apiKey, from, fetchImpl = (...args) => fetch(...args) })
     return { isConfigured, sendPasswordResetEmail };
 }
 
-const defaultMailer = createMailer({ apiKey: env.RESEND_API_KEY, from: env.RESEND_FROM_EMAIL });
+const defaultMailer = createMailer(env.SMTP);
 
 module.exports = {
     isConfigured: defaultMailer.isConfigured,
     sendPasswordResetEmail: defaultMailer.sendPasswordResetEmail,
     createMailer,
     EmailDeliveryError,
-    RESEND_ENDPOINT,
 };

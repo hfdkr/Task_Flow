@@ -19,7 +19,7 @@ A full-stack task management app with an interactive Kanban board and analytics 
 
 ## Tech Stack
 
-* **Backend:** Node.js, Express 5, express-session, bcrypt, helmet, express-rate-limit; email via the [Resend](https://resend.com) API
+* **Backend:** Node.js, Express 5, express-session, bcrypt, helmet, express-rate-limit; email via [Nodemailer](https://nodemailer.com) over Gmail SMTP
 * **Frontend:** HTML, CSS (Tailwind via the browser CDN build), vanilla JavaScript
 * **Data storage:** Redis via `@upstash/redis` in production; a local JSON file in development — see [Data storage](#data-storage)
 * **Hosting:** Vercel (serverless) — see [DEPLOY_VERCEL.md](DEPLOY_VERCEL.md)
@@ -49,7 +49,7 @@ Task_Flow/
 │   ├── config/env.js          # reads & validates environment variables
 │   ├── middleware/auth.js     # requireAuth / requireAdmin
 │   ├── routes/                # one file per resource (auth, tasks, projects, members, account, admin)
-│   ├── services/mailer.js     # sends password reset emails through Resend
+│   ├── services/mailer.js     # sends password reset emails over SMTP (Nodemailer, Gmail)
 │   ├── store/kvClient.js      # Redis client, or a local JSON-file stand-in when Redis isn't configured
 │   ├── store/jsonStore.js     # tasks/members/projects/users on top of kvClient
 │   ├── store/kvSessionStore.js# express-session store on top of kvClient
@@ -88,8 +88,22 @@ ADMIN_PASSWORD=
 ADMIN_NAME=Admin
 
 # Optional: send real password reset emails (see "Password reset by email")
-RESEND_API_KEY=
-RESEND_FROM_EMAIL=
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=             # the Gmail address that sends the emails
+SMTP_APP_PASSWORD=     # a Google App Password, NOT your Gmail password
+FROM_EMAIL=            # e.g. Task Flow <you@gmail.com>; defaults to SMTP_USER
+
+# Optional: human verification + "Continue with Google / Apple" (see AUTH_SETUP.md)
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+APPLE_CLIENT_ID=
+APPLE_TEAM_ID=
+APPLE_KEY_ID=
+APPLE_PRIVATE_KEY=
 ```
 
 > ⚠️ **Never commit secrets.** Every `.env*` file — including `.env.example` — is gitignored. Keep real values in your local `.env` and in Vercel → Settings → Environment Variables only.
@@ -117,18 +131,30 @@ Locally, if no Redis variables are set, `src/store/kvClient.js` falls back to a 
 ## Password reset by email
 
 1. On the sign-in screen the user clicks **Forgot password?**, enters their email and clicks **Send reset link**.
-2. They receive an email (sent through Resend) with a **Set a new password** button linking to `APP_URL/#reset=<token>`.
+2. They receive an email (sent over Gmail SMTP) with a **Set a new password** button linking to `APP_URL/#reset=<token>`.
 3. The link opens the app on the "Set New Password" step. After saving, they are signed out on every device and sign in with the new password.
 
 Reset links expire after **15 minutes**, work **once**, and stop working if the password changes by any other route. Only a SHA-256 hash of each token is stored, and raw tokens are never logged. The response is the same whether or not the email has an account. Each address gets at most one email per minute and five per day, and each IP at most five requests per 15 minutes. Users who can't reach their inbox can still answer their security question (locked for 15 minutes after 5 wrong answers).
 
-**Setting up Resend as the sender:**
+**Setting up Gmail as the sender:**
 
-1. Create an API key at https://resend.com/api-keys and set it as `RESEND_API_KEY` (server-side only).
-2. For testing, leave `RESEND_FROM_EMAIL` unset: the shared test sender `onboarding@resend.dev` is used. Resend only delivers test-sender mail to the email address that owns the Resend account.
-3. Before real users rely on it, verify your own domain in Resend (https://resend.com/domains) and set `RESEND_FROM_EMAIL`, e.g. `Task Flow <noreply@yourdomain.com>`.
+1. On the Gmail account that will send the emails, turn on 2-Step Verification: https://myaccount.google.com/security
+2. Create an App Password at https://myaccount.google.com/apppasswords and set it as `SMTP_APP_PASSWORD` (server-side only). Never use the account's normal password.
+3. Set `SMTP_USER` to that Gmail address, and `FROM_EMAIL` to e.g. `Task Flow <that-address@gmail.com>`. Gmail only sends as the signed-in account (or an alias verified in Gmail's "Send mail as" settings); any other From address is rewritten.
+4. Keep `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_SECURE=true` (implicit TLS). Port `587` with `SMTP_SECURE=false` also works; STARTTLS is then required.
 
-Without `RESEND_API_KEY`, "Send reset link" answers that email reset is unavailable and points users to their security question.
+Without `SMTP_USER` and `SMTP_APP_PASSWORD`, "Send reset link" answers that email reset is unavailable and points users to their security question. SMTP errors are logged without the password, the reset link or the token. Gmail personal accounts can send roughly 500 emails per day.
+
+---
+
+## Sign-in options
+
+Email + password is always available. Optionally, and each only once configured:
+
+* **Human verification** on sign-in and sign-up with Cloudflare Turnstile, verified on the server (tokens are single-use and tied to the form).
+* **Continue with Google** and **Continue with Apple** (OpenID Connect, server-side code flow with one-time `state`, `nonce`, PKCE for Google, and full ID-token signature/claim verification).
+
+Provider accounts are matched by the provider's stable account ID. A new email creates a Member account; an email that already belongs to an account is **not** linked automatically — the owner signs in with their password and connects it in **My Account → Security**. Full setup for Gmail, Cloudflare, Google Cloud and Apple Developer: [AUTH_SETUP.md](AUTH_SETUP.md).
 
 ---
 
@@ -144,8 +170,15 @@ Without `RESEND_API_KEY`, "Send reset link" answers that email reset is unavaila
 | `BCRYPT_ROUNDS` | No | Defaults to `12`. |
 | `OWNER_EMAIL` | Yes | Email of the workspace **Owner** (project leader). That account sees all data and is the only one who can share projects (by registered email, with View or Edit access), create/delete projects, delete tasks and change roles. Everyone else sees only what the Owner shares with them. If unset, nobody sees project data. On a new, empty database, register this email yourself first. |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | No | If set, an admin account is created on first boot if it doesn't already exist. |
-| `RESEND_API_KEY` | For email password reset | Resend API key used to send "Forgot password?" links. Server-side only. |
-| `RESEND_FROM_EMAIL` | No | Sender, e.g. `Task Flow <noreply@yourdomain.com>` (domain must be verified in Resend). Defaults to the test sender `onboarding@resend.dev`. |
+| `SMTP_HOST` | No | Defaults to `smtp.gmail.com`. |
+| `SMTP_PORT` | No | Defaults to `465`. |
+| `SMTP_SECURE` | No | `true` for implicit TLS (port 465), `false` for STARTTLS (port 587). Defaults to `true` on 465. |
+| `SMTP_USER` | For email password reset | Gmail address that sends "Forgot password?" links. |
+| `SMTP_APP_PASSWORD` | For email password reset | Google App Password for `SMTP_USER` (spaces are ignored). Server-side only — mark it **Sensitive** in Vercel. |
+| `FROM_EMAIL` | No | Sender shown to users, e.g. `Task Flow <you@gmail.com>`. Must be `SMTP_USER` or a verified Gmail alias. Defaults to `Task Flow <SMTP_USER>`. |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | No | Cloudflare Turnstile. When both are set, sign-in and sign-up require human verification, checked server-side. The secret is server-side only. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | No | Enables "Continue with Google". Redirect URI: `APP_URL/api/auth/google/callback`. |
+| `APPLE_CLIENT_ID` / `APPLE_TEAM_ID` / `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY` | No | Enables "Continue with Apple". `APPLE_CLIENT_ID` is the Services ID; `APPLE_PRIVATE_KEY` is the `.p8` key. Redirect URI: `APP_URL/api/auth/apple/callback`. |
 | `APP_URL` | No | Public URL used in reset links. Defaults to the branch URL on a Vercel Preview, Vercel's production URL in Production, else `http://localhost:PORT`. Set it if you use a custom domain. |
 
 ---
@@ -154,13 +187,13 @@ Without `RESEND_API_KEY`, "Send reset link" answers that email reset is unavaila
 
 ### Vercel (current)
 
-Full step-by-step guide: [DEPLOY_VERCEL.md](DEPLOY_VERCEL.md). In short: import the repo, connect an Upstash Redis database, set `SESSION_SECRET`, `NODE_ENV=production` and `RESEND_API_KEY` (plus `RESEND_FROM_EMAIL` once your domain is verified), then deploy.
+Full step-by-step guide: [DEPLOY_VERCEL.md](DEPLOY_VERCEL.md). In short: import the repo, connect an Upstash Redis database, set `SESSION_SECRET`, `NODE_ENV=production` and `SMTP_USER` / `SMTP_APP_PASSWORD` / `FROM_EMAIL` (plus `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`), then deploy.
 
 ### Railway (alternative)
 
 1. Create a new Railway project from this repo.
 2. Add a Redis connection (`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`), or add a **Volume** mounted at `/data` and set `DATA_DIR=/data` to use the JSON-file store.
-3. Set `SESSION_SECRET`, `NODE_ENV=production`, and optionally `ADMIN_*` / `RESEND_*`.
+3. Set `SESSION_SECRET`, `NODE_ENV=production`, and optionally `ADMIN_*` / `SMTP_*` / `FROM_EMAIL`.
 4. Deploy. Railway builds with Nixpacks and uses `railway.json` for the start command and `/api/health` healthcheck.
 
 ### Known limitation

@@ -103,7 +103,7 @@ function drawTrendChart(series) {
             labels: series.labels,
             datasets: [
                 { label: 'Created', data: series.created, borderColor: cssVar('--brand'), backgroundColor: cssVar('--brand-dim'), fill: true, tension: 0.35, pointRadius: showPoints ? 2 : 0, pointHoverRadius: 5, borderWidth: 2 },
-                { label: 'Completed', data: series.completed, borderColor: cssVar('--status-done'), backgroundColor: 'transparent', fill: false, tension: 0.35, pointRadius: showPoints ? 2 : 0, pointHoverRadius: 5, borderWidth: 2 },
+                { label: 'Completed', data: series.completed, borderColor: cssVar('--chart-done'), backgroundColor: 'transparent', fill: false, tension: 0.35, pointRadius: showPoints ? 2 : 0, pointHoverRadius: 5, borderWidth: 2 },
             ],
         },
         options: {

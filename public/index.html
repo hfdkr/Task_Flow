@@ -10,7 +10,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Syne:wght@400..800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Plus+Jakarta+Sans:wght@500..800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-regular-rounded/css/uicons-regular-rounded.css">
     <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-solid-rounded/css/uicons-solid-rounded.css">
     <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-bold-rounded/css/uicons-bold-rounded.css">
@@ -21,43 +21,80 @@
     <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-brands/css/uicons-brands.css">
 
     <style type="text/tailwindcss">
+        /* ─── Design tokens ─────────────────────────────────────────────
+           "Midnight Indigo": layered blue-slate surfaces, one indigo→violet
+           accent. Levels, deepest first: backdrop → sidebar → surface (cards)
+           → element (inputs, inner rows) → hover. All text pairs meet WCAG AA. */
+        :root {
+            --font-display: "Plus Jakarta Sans", "DM Sans", sans-serif;
+            --font-body:    "DM Sans", system-ui, sans-serif;
+            --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 22px;
+            --sidebar-w: 248px;
+        }
         :root[data-theme="dark"] {
-            --bg-base:         #08090d;
-            --bg-surface:      #0f1017;
-            --bg-element:      #161821;
-            --bg-hover:        #1c1e2a;
-            --border-subtle:   #1e2030;
-            --border-strong:   #272a3d;
-            --text-main:       #eeeef2;
-            --text-muted:      #5b6080;
-            --text-light:      #8890b0;
-            --brand:           #6c8fff;
-            --brand-dim:       rgba(108,143,255,0.12);
-            --brand-glow:      rgba(108,143,255,0.25);
-            --status-todo:     #4f8ef7;
-            --status-prog:     #f59e0b;
-            --status-done:     #10b981;
-            --status-danger:   #ef4444;
-            --sidebar-w:       240px;
+            color-scheme: dark;
+            --bg-base:         #0a0d16;
+            --bg-sidebar:      #0c0f19;
+            --bg-surface:      #121624;
+            --bg-element:      #181d2d;
+            --bg-hover:        #1f2538;
+            --bg-header:       rgba(12, 15, 25, 0.72);
+            --border-subtle:   #1e2335;
+            --border-strong:   #2a3149;
+            --text-main:       #eceef7;
+            --text-light:      #b3b9cf;
+            --text-muted:      #8890aa;
+            --brand:           #8b95ff;
+            --brand-strong:    #6366f1;
+            --brand-fill:      linear-gradient(135deg, #5458ea 0%, #7148ec 100%);
+            --brand-dim:       rgba(129, 140, 255, 0.14);
+            --brand-glow:      rgba(110, 112, 255, 0.32);
+            --status-todo:     #60a5fa;
+            --status-prog:     #fbbf24;
+            --status-done:     #34d399;
+            --status-danger:   #f87171;
+            --card-sheen:      linear-gradient(180deg, rgba(255,255,255,0.028) 0%, rgba(255,255,255,0) 42%);
+            --shadow-sm:       inset 0 1px 0 rgba(255,255,255,0.035), 0 1px 2px rgba(0,0,0,0.35);
+            --shadow-md:       inset 0 1px 0 rgba(255,255,255,0.04), 0 10px 30px -12px rgba(0,0,0,0.6);
+            --shadow-lg:       0 0 0 1px rgba(255,255,255,0.04), 0 30px 70px -20px rgba(0,0,0,0.75);
+            --shadow-brand:    0 8px 24px -6px rgba(99, 102, 241, 0.55);
+            --app-backdrop:
+                radial-gradient(1100px 620px at 8% -12%, rgba(99, 102, 241, 0.16), transparent 62%),
+                radial-gradient(900px 560px at 102% -6%, rgba(139, 92, 246, 0.10), transparent 58%),
+                radial-gradient(900px 640px at 55% 118%, rgba(56, 189, 248, 0.05), transparent 62%),
+                linear-gradient(180deg, #0b0e18 0%, #090b13 100%);
         }
         :root[data-theme="light"] {
-            --bg-base:         #f1f3f9;
+            color-scheme: light;
+            --bg-base:         #f4f5fa;
+            --bg-sidebar:      #fbfbfe;
             --bg-surface:      #ffffff;
-            --bg-element:      #f7f8fc;
-            --bg-hover:        #eef0f8;
-            --border-subtle:   #e2e5f0;
-            --border-strong:   #d4d8eb;
-            --text-main:       #141520;
-            --text-muted:      #7b82a0;
-            --text-light:      #5a6180;
-            --brand:           #4a72f5;
-            --brand-dim:       rgba(74,114,245,0.10);
-            --brand-glow:      rgba(74,114,245,0.22);
-            --status-todo:     #3b71e8;
-            --status-prog:     #d97706;
-            --status-done:     #059669;
+            --bg-element:      #f6f7fb;
+            --bg-hover:        #eef0f7;
+            --bg-header:       rgba(255, 255, 255, 0.78);
+            --border-subtle:   #e6e8f0;
+            --border-strong:   #d7dbe7;
+            --text-main:       #11142a;
+            --text-light:      #464c66;
+            --text-muted:      #636a85;
+            --brand:           #4f46e5;
+            --brand-strong:    #4f46e5;
+            --brand-fill:      linear-gradient(135deg, #4f46e5 0%, #6d3fe6 100%);
+            --brand-dim:       rgba(79, 70, 229, 0.09);
+            --brand-glow:      rgba(79, 70, 229, 0.22);
+            --status-todo:     #2563eb;
+            --status-prog:     #b45309;
+            --status-done:     #047857;
             --status-danger:   #dc2626;
-            --sidebar-w:       240px;
+            --card-sheen:      none;
+            --shadow-sm:       0 1px 2px rgba(16, 24, 40, 0.05);
+            --shadow-md:       0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 28px -14px rgba(16, 24, 40, 0.16);
+            --shadow-lg:       0 0 0 1px rgba(16, 24, 40, 0.04), 0 30px 70px -24px rgba(16, 24, 40, 0.28);
+            --shadow-brand:    0 8px 22px -8px rgba(79, 70, 229, 0.5);
+            --app-backdrop:
+                radial-gradient(1000px 560px at 6% -14%, rgba(99, 102, 241, 0.09), transparent 60%),
+                radial-gradient(900px 520px at 104% -8%, rgba(139, 92, 246, 0.07), transparent 58%),
+                linear-gradient(180deg, #f6f7fc 0%, #eff1f7 100%);
         }
 
         @theme inline {
@@ -75,7 +112,6 @@
             --color-prog:     var(--status-prog);
             --color-done:     var(--status-done);
             --color-danger:   var(--status-danger);
-            --font-syne:      "Syne", sans-serif;
             --font-dm:        "DM Sans", sans-serif;
         }
 
@@ -132,21 +168,21 @@
         .view.active { display: block; }
 
         .stat-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 24px; }
-        .stat-value { font-family: "Syne", sans-serif; font-size: 36px; font-weight: 800; line-height: 1; }
+        .stat-value { font-family: var(--font-display); font-size: 36px; font-weight: 800; line-height: 1; }
         .stat-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted); margin-top: 6px; }
 
         /* ─── Dashboard ─── */
         .dash-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
-        .dash-title { font-family: "Syne", sans-serif; font-size: 26px; font-weight: 800; color: var(--text-main); line-height: 1.1; }
+        .dash-title { font-family: var(--font-display); font-size: 26px; font-weight: 800; color: var(--text-main); line-height: 1.1; }
         .dash-subtitle { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
         .dash-updated { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
-        .dash-updated .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--status-done); flex-shrink: 0; box-shadow: 0 0 0 3px rgba(16,185,129,0.18); }
+        .dash-updated .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--status-done); flex-shrink: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-done) 18%, transparent); }
 
         .kpi-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 20px; display: flex; align-items: center; gap: 14px; transition: border-color 0.2s, transform 0.2s; }
         .kpi-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
         .kpi-icon { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
         .kpi-label { font-size: 12px; color: var(--text-muted); font-weight: 500; }
-        .kpi-value { font-family: "Syne", sans-serif; font-size: 26px; font-weight: 800; color: var(--text-main); line-height: 1.25; }
+        .kpi-value { font-family: var(--font-display); font-size: 26px; font-weight: 800; color: var(--text-main); line-height: 1.25; }
 
         .chart-card-title { font-size: 13px; font-weight: 700; color: var(--text-main); }
         .chart-card-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
@@ -171,7 +207,7 @@
         .trend-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--text-muted); pointer-events: none; }
         .trend-note { font-size: 12px; color: var(--text-muted); margin-top: 10px; }
         .list-head-note { text-transform: none; letter-spacing: 0; }
-        .no-access-notice { background: var(--brand-dim); border: 1px solid rgba(108,143,255,0.25); color: var(--text-main); border-radius: 12px; padding: 12px 16px; font-size: 13px; line-height: 1.5; margin-bottom: 18px; }
+        .no-access-notice { background: var(--brand-dim); border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent); color: var(--text-main); border-radius: 12px; padding: 12px 16px; font-size: 13px; line-height: 1.5; margin-bottom: 18px; }
         .no-access-email { font-weight: 600; color: var(--brand); overflow-wrap: anywhere; }
 
         /* KPI cards: values stay inside the card at every width */
@@ -183,12 +219,12 @@
         .kpi-value { font-size: clamp(20px, 5.5vw, 26px); white-space: nowrap; }
         .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; line-height: 1.35; overflow-wrap: anywhere; }
         .dash-list-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 10px; }
-        .overdue-row { background: rgba(239,68,68,0.07); border: 1px solid rgba(239,68,68,0.2); }
+        .overdue-row { background: color-mix(in srgb, var(--status-danger) 7%, transparent); border: 1px solid color-mix(in srgb, var(--status-danger) 20%, transparent); }
         .dash-list-title { font-size: 13px; font-weight: 500; color: var(--text-main); overflow-wrap: anywhere; }
         .dash-list-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; overflow-wrap: anywhere; }
 
         /* Avatars (picture or initials) */
-        .avatar-circle { width: 32px; height: 32px; border-radius: 50%; background: var(--brand-dim); border: 1px solid rgba(108,143,255,0.3); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--brand); flex-shrink: 0; overflow: hidden; }
+        .avatar-circle { width: 32px; height: 32px; border-radius: 50%; background: var(--brand-dim); border: 1px solid color-mix(in srgb, var(--brand) 30%, transparent); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--brand); flex-shrink: 0; overflow: hidden; }
         .avatar-img { width: 100%; height: 100%; object-fit: cover; display: block; }
         #user-avatar, #user-avatar-mini { overflow: hidden; }
         .mobile-user-btn { background: none; border: none; padding: 4px; cursor: pointer; border-radius: 50%; display: inline-flex; flex-shrink: 0; min-width: 40px; min-height: 40px; align-items: center; justify-content: center; }
@@ -210,9 +246,9 @@
         .settings-secondary-btn:disabled { opacity: 0.6; cursor: progress; }
         .link-btn { background: none; border: none; color: var(--text-muted); font-size: 13px; font-weight: 600; cursor: pointer; padding: 9px 6px; min-height: 40px; }
         .link-btn:hover { color: var(--status-danger); }
-        .settings-danger-card { background: rgba(239,68,68,0.04); border-color: rgba(239,68,68,0.2); }
-        .danger-btn { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); color: var(--status-danger); border-radius: 10px; padding: 9px 18px; min-height: 40px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-        .danger-btn:hover { background: rgba(239,68,68,0.2); }
+        .settings-danger-card { background: color-mix(in srgb, var(--status-danger) 4%, transparent); border-color: color-mix(in srgb, var(--status-danger) 20%, transparent); }
+        .danger-btn { background: color-mix(in srgb, var(--status-danger) 10%, transparent); border: 1px solid color-mix(in srgb, var(--status-danger) 30%, transparent); color: var(--status-danger); border-radius: 10px; padding: 9px 18px; min-height: 40px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+        .danger-btn:hover { background: color-mix(in srgb, var(--status-danger) 20%, transparent); }
 
         /* User Management rows: profile block and actions never overlap; actions wrap below on narrow screens */
         .users-table { display: flex; flex-direction: column; gap: 10px; }
@@ -229,9 +265,9 @@
         .user-row-joined { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
         .role-pill, .role-select { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; min-height: 36px; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600; border: 1px solid var(--border-strong); background: var(--bg-hover); color: var(--text-muted); }
         .role-select { cursor: pointer; }
-        .role-owner, .role-admin { background: var(--brand-dim); border-color: rgba(108,143,255,0.3); color: var(--brand); }
+        .role-owner, .role-admin { background: var(--brand-dim); border-color: color-mix(in srgb, var(--brand) 30%, transparent); color: var(--brand); }
         .user-row-delete { width: 40px; height: 40px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: none; border: 1px solid transparent; border-radius: 10px; color: var(--text-muted); font-size: 15px; cursor: pointer; }
-        .user-row-delete:hover { background: rgba(239,68,68,0.12); color: var(--status-danger); }
+        .user-row-delete:hover { background: color-mix(in srgb, var(--status-danger) 12%, transparent); color: var(--status-danger); }
         .user-row-delete-placeholder { width: 40px; height: 40px; flex-shrink: 0; }
 
         /* Project Access (Owner) */
@@ -240,14 +276,14 @@
         .access-field-email { flex: 2 1 220px; }
         .access-field .tf-input { min-height: 42px; text-transform: none; letter-spacing: 0; font-weight: 400; }
         .access-msg { font-size: 13px; margin-top: 12px; padding: 9px 12px; border-radius: 10px; }
-        .access-msg.ok { color: var(--status-done); background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.2); }
-        .access-msg.err { color: var(--status-danger); background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.2); }
+        .access-msg.ok { color: var(--status-done); background: color-mix(in srgb, var(--status-done) 8%, transparent); border: 1px solid color-mix(in srgb, var(--status-done) 20%, transparent); }
+        .access-msg.err { color: var(--status-danger); background: color-mix(in srgb, var(--status-danger) 8%, transparent); border: 1px solid color-mix(in srgb, var(--status-danger) 20%, transparent); }
         .access-list { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
         .access-project { border: 1px solid var(--border-strong); border-radius: 12px; padding: 12px 14px; background: var(--bg-element); }
         .access-project-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
         .access-project-name { font-size: 14px; font-weight: 600; color: var(--text-main); overflow-wrap: anywhere; min-width: 0; }
         .access-badge { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 99px; background: var(--bg-hover); color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
-        .access-badge.edit { background: rgba(16,185,129,0.12); color: var(--status-done); }
+        .access-badge.edit { background: color-mix(in srgb, var(--status-done) 12%, transparent); color: var(--status-done); }
         .access-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 0; border-top: 1px solid var(--border-subtle); }
         .access-who { font-size: 13px; color: var(--text-main); min-width: 0; flex: 1 1 200px; overflow-wrap: anywhere; }
         .access-email { color: var(--text-muted); font-size: 12px; margin-left: 4px; }
@@ -255,6 +291,35 @@
         .access-remove { background: none; border: 1px solid var(--border-strong); color: var(--text-muted); border-radius: 8px; padding: 6px 12px; min-height: 36px; font-size: 12px; font-weight: 600; cursor: pointer; }
         .access-remove:hover { border-color: var(--status-danger); color: var(--status-danger); }
 
+        /* ─── Sign-in: provider buttons, divider, human verification ─── */
+        .auth-social { display:flex; flex-direction:column; gap:10px; margin:20px 0 4px; }
+        .social-btn { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:46px; padding:11px 16px; border-radius:12px; font-size:15px; font-weight:600; text-decoration:none; cursor:pointer; transition:filter .18s, box-shadow .18s; border:1px solid transparent; }
+        .social-btn:hover { filter:brightness(0.96); }
+        .social-btn:focus-visible { outline:none; box-shadow:0 0 0 3px var(--brand-glow); }
+        .social-btn[aria-busy="true"] { opacity:.65; pointer-events:none; }
+        .social-icon { flex-shrink:0; }
+        /* Google's light/dark button styles */
+        .social-google { background:#ffffff; color:#1f1f1f; border-color:#dadce0; }
+        :root[data-theme="dark"] .social-google { background:#131314; color:#e3e3e3; border-color:#8e918f; }
+        /* Apple: black on light backgrounds, white on dark ones */
+        .social-apple { background:#000000; color:#ffffff; }
+        :root[data-theme="dark"] .social-apple { background:#ffffff; color:#000000; }
+        .auth-divider { display:flex; align-items:center; gap:12px; margin-bottom:4px; color:var(--text-muted); font-size:12px; text-transform:uppercase; letter-spacing:.8px; font-weight:600; }
+        .auth-divider::before, .auth-divider::after { content:""; flex:1; height:1px; background:var(--border-strong); }
+        .tf-captcha { display:flex; justify-content:center; margin:6px 0 14px; min-height:0; }
+        .tf-captcha:empty { margin:0; }
+        .auth-label { display:block; font-size:12px; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:6px; }
+        @media (max-width: 420px) {
+            .auth-card { padding:26px 18px !important; margin-left:12px !important; margin-right:12px !important; }
+        }
+        /* My Account → connected sign-in methods */
+        .acct-conn-row { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--border-subtle); }
+        .acct-conn-row:first-of-type { border-top:none; }
+        .acct-conn-name { flex:1; font-size:14px; font-weight:600; color:var(--text-main); display:flex; align-items:center; gap:10px; }
+        .acct-conn-status { font-size:12px; color:var(--status-done); font-weight:600; }
+        /* The classes above set display, which would override the hidden attribute. */
+        .auth-social[hidden], .social-btn[hidden], #acct-connected[hidden], .acct-conn-row[hidden],
+        .acct-conn-status[hidden], .acct-conn-row a[hidden] { display:none !important; }
         /* My Account dialog: always fits the viewport; body scrolls */
         .acct-dialog { background: var(--bg-surface); border: 1px solid var(--border-subtle); width: 100%; max-width: 480px; border-radius: 24px; overflow: hidden; margin: 16px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
         .acct-head { padding: 24px 24px 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-shrink: 0; }
@@ -292,7 +357,7 @@
         .task-card:hover { border-color: var(--brand); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.15); }
         .task-card.dragging { opacity: 0.4; transform: scale(0.97); }
         .drop-zone.drag-over { outline: 2px dashed var(--brand); outline-offset: 6px; background: var(--brand-dim); border-radius: 14px; }
-        .overdue-card { border-color: rgba(239,68,68,0.5) !important; }
+        .overdue-card { border-color: color-mix(in srgb, var(--status-danger) 50%, transparent) !important; }
 
         .kanban-col-header { cursor: grab; }
         .kanban-col-header:active { cursor: grabbing; }
@@ -303,61 +368,47 @@
 
         .kanban-shell { max-width: 1340px; margin: 0 auto; }
         .board-header { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; margin-bottom:30px; }
-        .board-title { font-family:"Syne",sans-serif; font-size:34px; font-weight:800; color:var(--text-main); line-height:1; }
+        .board-title { font-family:var(--font-display); font-size:34px; font-weight:800; color:var(--text-main); line-height:1; }
         .board-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:flex-end; }
         .view-switch { display:flex; align-items:center; gap:4px; background:var(--bg-element); border:1px solid var(--border-subtle); border-radius:12px; padding:4px; }
         .view-switch button { border:0; border-radius:8px; padding:10px 22px; background:transparent; color:var(--text-light); font-size:14px; font-weight:600; cursor:pointer; min-width:78px; }
-        .view-switch button.active { background:#454852; color:#dce5ff; box-shadow:0 1px 0 rgba(255,255,255,0.04) inset; }
-        .primary-action { background:var(--brand); color:white; border:none; border-radius:24px; padding:13px 26px; font-size:15px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:10px; min-height:46px; box-shadow:0 12px 28px rgba(108,143,255,0.24); }
+        .view-switch button.active { background:var(--bg-hover); color:var(--text-main); box-shadow:var(--shadow-sm); }
+        .primary-action { background:var(--brand-fill); color:white; border:none; border-radius:var(--radius-md); padding:11px 20px; font-size:14px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:8px; min-height:42px; box-shadow:var(--shadow-brand), inset 0 1px 0 rgba(255,255,255,0.18); }
         .primary-action:hover { filter:brightness(1.06); }
         .board-controls { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:20px; flex-wrap:wrap; }
         .board-search { position:relative; width:min(100%, 360px); }
         .board-search i { position:absolute; left:15px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:14px; pointer-events:none; }
         .board-search span { display:none; }
         .board-search .tf-input { padding-left:42px; border-radius:99px; }
-        .task-table-wrap { background:linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.012)); border:1px solid var(--border-subtle); border-radius:14px; overflow:hidden; }
+        .task-table-wrap { background:var(--bg-surface); background-image:var(--card-sheen); border:1px solid var(--border-subtle); border-radius:var(--radius-lg); overflow:hidden; box-shadow:var(--shadow-sm); }
         .task-table { width:100%; border-collapse:collapse; table-layout:fixed; }
-        .task-table th { background:rgba(255,255,255,0.045); color:#c5c7d5; font-size:14px; font-weight:800; text-transform:uppercase; letter-spacing:1px; text-align:left; padding:22px 20px; border-bottom:1px solid var(--border-subtle); }
-        .task-table td { color:#cfd1dc; font-size:15px; padding:26px 20px; border-bottom:1px solid rgba(255,255,255,0.045); vertical-align:middle; }
+        .task-table th { background:var(--bg-element); color:var(--text-muted); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; text-align:left; padding:13px 20px; border-bottom:1px solid var(--border-subtle); }
+        .task-table td { color:var(--text-light); font-size:14px; padding:15px 20px; border-bottom:1px solid var(--border-subtle); vertical-align:middle; }
         .task-table tr:last-child td { border-bottom:0; }
-        .task-table tr:hover td { background:rgba(255,255,255,0.018); }
-        .table-task-title { color:#f0f1f5; font-size:15px; font-weight:500; line-height:1.35; }
+        .task-table tbody tr:hover td { background:color-mix(in srgb, var(--brand) 5%, transparent); }
+        .table-task-title { color:var(--text-main); font-size:14px; font-weight:600; line-height:1.35; }
         .pill { display:inline-flex; align-items:center; justify-content:center; border-radius:99px; min-width:58px; padding:5px 12px; font-size:11px; font-weight:800; line-height:1; }
         .status-pill { text-transform:none; }
         .priority-pill { text-transform:uppercase; letter-spacing:0.6px; min-width:78px; }
         .member-cell { display:flex; align-items:center; gap:12px; min-width:0; }
         .member-avatar { width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; color:white; font-size:10px; font-weight:800; }
-        .table-date { display:flex; align-items:center; gap:8px; color:#c8cad6; white-space:nowrap; }
+        .table-date { display:flex; align-items:center; gap:8px; color:var(--text-light); white-space:nowrap; }
         .table-date i { color:var(--text-muted); font-size:14px; }
         .table-actions { display:flex; align-items:center; gap:16px; }
         .task-table th:last-child, .task-table td:last-child { white-space: nowrap; }
-        .icon-action { background:none; border:0; cursor:pointer; padding:4px; font-size:20px; line-height:1; color:var(--brand); }
-        .icon-action.delete { color:#c3454a; }
-        .board-footer { display:flex; align-items:center; justify-content:space-between; gap:16px; color:#c3c5d2; font-size:15px; margin-top:16px; }
+        .icon-action { background:none; border:1px solid transparent; border-radius:var(--radius-sm); cursor:pointer; padding:6px; font-size:16px; line-height:1; color:var(--text-muted); transition:color .15s, background-color .15s; }
+        .icon-action:hover { color:var(--brand); background:var(--brand-dim); }
+        .icon-action.delete:hover { color:var(--status-danger); background:color-mix(in srgb, var(--status-danger) 12%, transparent); }
+        .board-footer { display:flex; align-items:center; justify-content:space-between; gap:16px; color:var(--text-muted); font-size:13px; margin-top:16px; }
         .pagination { display:flex; align-items:center; gap:8px; }
-        .page-btn { width:32px; height:32px; border-radius:8px; border:1px solid var(--border-subtle); background:transparent; color:var(--text-light); display:flex; align-items:center; justify-content:center; font-size:14px; cursor:pointer; }
-        .page-btn.active { background:#9db2ff; color:#10204e; border-color:#9db2ff; font-weight:800; }
+        .page-btn { width:32px; height:32px; border-radius:var(--radius-sm); border:1px solid var(--border-subtle); background:var(--bg-surface); color:var(--text-light); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; cursor:pointer; }
+        .page-btn:hover:not(.active) { border-color:var(--border-strong); color:var(--text-main); }
+        .page-btn.active { background:var(--brand-fill); color:white; border-color:transparent; box-shadow:var(--shadow-brand); }
         .empty-row { padding:48px 20px !important; text-align:center; color:var(--text-muted) !important; }
         #kanban-columns-view { display:none; }
         #view-kanban[data-board-mode="kanban"] #kanban-list-view { display:none; }
         #view-kanban[data-board-mode="kanban"] #kanban-columns-view { display:grid; }
 
-        :root[data-theme="light"] .view-switch { background:var(--bg-surface); border-color:var(--border-subtle); }
-        :root[data-theme="light"] .view-switch button { color:var(--text-light); }
-        :root[data-theme="light"] .view-switch button.active { background:var(--brand-dim); color:var(--brand); box-shadow:none; }
-        :root[data-theme="light"] .primary-action { box-shadow:0 10px 24px rgba(74,114,245,0.18); }
-        :root[data-theme="light"] .task-table-wrap { background:var(--bg-surface); border-color:var(--border-subtle); }
-        :root[data-theme="light"] .task-table th { background:var(--bg-element); color:var(--text-main); border-bottom-color:var(--border-subtle); }
-        :root[data-theme="light"] .task-table td { color:var(--text-light); border-bottom-color:var(--border-subtle); }
-        :root[data-theme="light"] .task-table tr:hover td { background:rgba(74,114,245,0.04); }
-        :root[data-theme="light"] .table-task-title { color:var(--text-main); }
-        :root[data-theme="light"] .table-date { color:var(--text-light); }
-        :root[data-theme="light"] .table-date i { color:var(--text-muted); }
-        :root[data-theme="light"] .icon-action { color:var(--brand); }
-        :root[data-theme="light"] .icon-action.delete { color:#c92d3a; }
-        :root[data-theme="light"] .page-btn { background:var(--bg-surface); border-color:var(--border-subtle); color:var(--text-light); }
-        :root[data-theme="light"] .page-btn.active { background:var(--brand); color:white; border-color:var(--brand); }
-        :root[data-theme="light"] .board-footer { color:var(--text-light); }
 
         @media (max-width: 1100px) {
             .task-table { min-width: 980px; }
@@ -467,6 +518,141 @@
 
         /* Forgot password step transition */
         .fp-step { animation: fadeUp 0.25s ease both; }
+
+        /* ═══════════════════════════════════════════════════════════════
+           DESIGN SYSTEM LAYER — shared look for every page and component.
+           Later in the sheet on purpose: it refines the rules above.
+           ═══════════════════════════════════════════════════════════════ */
+        /* Chart fills: brighter than the text-safe status colors, which are tuned for small text. */
+        :root[data-theme="dark"]  { --bg-raised: #171c2b; --bg-well: rgba(9, 11, 19, 0.55); --grid-line: rgba(148, 160, 255, 0.055);
+                                    --chart-todo: #60a5fa; --chart-prog: #fbbf24; --chart-done: #34d399; --chart-danger: #f87171; }
+        :root[data-theme="light"] { --bg-raised: #ffffff; --bg-well: rgba(228, 231, 242, 0.55); --grid-line: rgba(79, 70, 229, 0.06);
+                                    --chart-todo: #3b82f6; --chart-prog: #f59e0b; --chart-done: #10b981; --chart-danger: #ef4444; }
+
+        html, body { height: 100%; }
+        body {
+            font-family: var(--font-body);
+            background-color: var(--bg-base);
+            background-image: var(--app-backdrop);
+            background-attachment: fixed;
+            color: var(--text-main);
+            -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
+        }
+        ::selection { background: color-mix(in srgb, var(--brand) 32%, transparent); }
+        :where(button, a, [role="button"], [tabindex], .nav-item, summary):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+        /* Brand */
+        .brand-mark { width: 32px; height: 32px; border-radius: 10px; background: var(--brand-fill); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: var(--shadow-brand), inset 0 1px 0 rgba(255,255,255,0.25); }
+        .brand-mark svg { width: 18px; height: 18px; }
+        .brand-mark.lg { width: 40px; height: 40px; border-radius: 12px; }
+        .brand-mark.lg svg { width: 22px; height: 22px; }
+        .brand-mark.sm { width: 28px; height: 28px; border-radius: 9px; }
+        .brand-mark.sm svg { width: 16px; height: 16px; }
+        .wordmark-accent { background: var(--brand-fill); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        #sidebar h1, #login-screen h1 { letter-spacing: -0.035em !important; }
+
+        /* App chrome */
+        #sidebar { background: var(--bg-sidebar); border-right: 1px solid var(--border-subtle); }
+        #sidebar-toggle { background: var(--bg-surface); border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+        .nav-item { position: relative; padding: 9px 12px; margin-bottom: 2px; border-radius: 10px; font-weight: 500; color: var(--text-muted); }
+        .nav-item:hover { background: var(--bg-hover); color: var(--text-main); }
+        .nav-item.active { background: var(--brand-dim); color: var(--text-main); font-weight: 600; }
+        .nav-item.active .nav-icon { color: var(--brand); }
+        .nav-item.active::before { content: ""; position: absolute; left: -10px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--brand-fill); }
+        .nav-icon { display: inline-flex; align-items: center; justify-content: center; }
+        .nav-icon i { font-size: 16px; line-height: 1; display: block; }
+        .sidebar-section-label { color: var(--text-muted) !important; font-weight: 600; letter-spacing: 0.1em !important; }
+
+        .app-header { display: flex; align-items: center; gap: 16px; flex-shrink: 0; position: relative; z-index: 5; padding: 0 28px; min-height: 60px; background: var(--bg-header); border-bottom: 1px solid var(--border-subtle); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); }
+        .app-header::after { content: ""; flex: 1; order: 1; }
+        .app-header #error-banner { order: 2; }
+        .crumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); min-width: 0; }
+        .crumb-sep { opacity: 0.5; }
+        .crumb-current { color: var(--text-main); font-weight: 600; }
+        #mobile-nav { background: var(--bg-header); border-bottom: 1px solid var(--border-subtle); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); min-height: 58px; }
+        @media (max-width: 768px) { #mobile-menu { background: var(--bg-surface); box-shadow: var(--shadow-lg); border-radius: 0 0 var(--radius-lg) var(--radius-lg); } }
+
+        /* Typography */
+        .dash-title, .board-title { font-family: var(--font-display); font-size: 28px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
+        .dash-subtitle { font-size: 13.5px; }
+        .board-header { align-items: center; margin-bottom: 24px; }
+        .chart-card-title { font-family: var(--font-display); font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
+        .chart-card-sub, .kpi-sub { color: var(--text-muted); }
+        .kpi-label { font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+        .kpi-value, .stat-value { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.03em; }
+        .settings-card-title { font-size: 12px; letter-spacing: 0.08em; font-weight: 700; }
+
+        /* Surfaces: one card recipe everywhere */
+        .stat-card, .kpi-card, .settings-card { background-color: var(--bg-surface); background-image: var(--card-sheen); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+        .kpi-card { padding: 18px 20px; transition: border-color .2s, box-shadow .2s, transform .2s; }
+        .kpi-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+        .kpi-icon { width: 44px; height: 44px; border-radius: 12px; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); }
+        .settings-danger-card { background-color: color-mix(in srgb, var(--status-danger) 5%, var(--bg-surface)); border-color: color-mix(in srgb, var(--status-danger) 25%, transparent); }
+        .user-row, .access-project { background: var(--bg-element); border-color: var(--border-subtle); }
+        .user-row:hover { border-color: var(--border-strong); }
+        .overdue-row { background: color-mix(in srgb, var(--status-danger) 7%, transparent); border-color: color-mix(in srgb, var(--status-danger) 22%, transparent); }
+        .dash-list-row { transition: background-color .15s; }
+
+        /* Controls */
+        .tf-input { background: var(--bg-element); border: 1px solid var(--border-strong); border-radius: 10px; padding: 10px 14px; font-family: var(--font-body); transition: border-color .15s, box-shadow .15s, background-color .15s; }
+        .tf-input:hover { border-color: color-mix(in srgb, var(--text-muted) 40%, var(--border-strong)); }
+        .tf-input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-glow); background: var(--bg-surface); }
+        textarea.tf-input { line-height: 1.5; }
+        .view-switch { background: var(--bg-element); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 3px; gap: 2px; }
+        .view-switch button { padding: 7px 16px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--text-muted); min-width: 64px; transition: color .15s, background-color .15s; }
+        .view-switch button:hover:not(.active) { color: var(--text-main); }
+        .view-switch button.active { background: var(--bg-raised); color: var(--text-main); box-shadow: var(--shadow-sm), 0 0 0 1px var(--border-subtle); }
+        .primary-action { transition: filter .15s, transform .15s, box-shadow .15s; }
+        .primary-action:hover, .settings-primary-btn:hover, .range-apply:hover { filter: brightness(1.08); }
+        .primary-action:active { transform: translateY(1px); }
+        .settings-primary-btn, .range-apply { background: var(--brand-fill); box-shadow: var(--shadow-brand), inset 0 1px 0 rgba(255,255,255,0.18); }
+        .settings-secondary-btn { background: var(--bg-surface); border-color: var(--border-strong); box-shadow: var(--shadow-sm); transition: border-color .15s, color .15s; }
+        .filter-btn { border-radius: 99px !important; padding: 6px 14px !important; font-size: 13px !important; font-weight: 600; background: var(--bg-surface); border: 1px solid var(--border-subtle) !important; color: var(--text-muted); box-shadow: var(--shadow-sm); transition: color .15s, border-color .15s, background-color .15s; }
+        .filter-btn:hover { color: var(--text-main); border-color: var(--border-strong) !important; }
+        .active-filter { background: var(--brand-dim) !important; border-color: color-mix(in srgb, var(--brand) 45%, transparent) !important; color: var(--brand) !important; }
+        .role-pill, .role-select { background: var(--bg-surface); border-color: var(--border-strong); }
+        .role-owner, .role-admin { background: var(--brand-dim); border-color: color-mix(in srgb, var(--brand) 35%, transparent); color: var(--brand); }
+        input:checked + .toggle-track { background: var(--brand-strong); }
+        .toggle-track { background: var(--border-strong); }
+        .pill { font-weight: 700; letter-spacing: 0.01em; padding: 5px 10px; }
+        .priority-pill { letter-spacing: 0.06em; font-size: 10.5px; }
+
+        /* Board */
+        .kanban-column { background: var(--bg-well); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 18px; min-height: 400px; display: flex; flex-direction: column; }
+        .kanban-col-header h3 { letter-spacing: 0.08em !important; font-size: 12px !important; }
+        .task-card { background-color: var(--bg-raised); background-image: var(--card-sheen); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 14px 16px; gap: 10px; box-shadow: var(--shadow-sm); transition: border-color .18s, box-shadow .18s, transform .18s; }
+        .task-card:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--border-strong)); transform: translateY(-1px); box-shadow: var(--shadow-md); }
+        .overdue-card { border-color: color-mix(in srgb, var(--status-danger) 50%, transparent) !important; }
+        .board-search .tf-input { background: var(--bg-surface); box-shadow: var(--shadow-sm); }
+        .member-avatar { box-shadow: 0 0 0 2px var(--bg-surface); }
+
+        /* Overlays */
+        .modal-bg { background: rgba(5, 7, 14, 0.62); backdrop-filter: blur(8px) saturate(120%); -webkit-backdrop-filter: blur(8px) saturate(120%); }
+        :root[data-theme="light"] .modal-bg { background: rgba(17, 20, 42, 0.30); }
+        .modal-bg > div, .acct-dialog { box-shadow: var(--shadow-lg) !important; border-color: var(--border-subtle) !important; }
+        .avatar-tooltip { background: var(--bg-raised); box-shadow: var(--shadow-md); }
+
+        /* Sign-in screen */
+        #login-screen { background-color: var(--bg-base) !important; background-image: var(--app-backdrop) !important; overflow-y: auto; }
+        #login-screen::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+            background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 44px 44px;
+            -webkit-mask-image: radial-gradient(ellipse 62% 58% at 50% 42%, #000 0%, transparent 78%); mask-image: radial-gradient(ellipse 62% 58% at 50% 42%, #000 0%, transparent 78%); }
+        .auth-card { background: color-mix(in srgb, var(--bg-surface) 90%, transparent) !important; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-color: var(--border-subtle) !important; box-shadow: var(--shadow-lg) !important; }
+        .auth-tabs { display: flex; gap: 2px; padding: 3px; margin-bottom: 26px; background: var(--bg-element); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
+        .auth-tab { flex: 1; padding: 9px; border: none; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; background: transparent; color: var(--text-muted); transition: color .15s, background-color .15s, box-shadow .15s; }
+        .auth-tab:hover:not(.is-active) { color: var(--text-main); }
+        .auth-tab.is-active { background: var(--bg-raised); color: var(--text-main); box-shadow: var(--shadow-sm), 0 0 0 1px var(--border-subtle); }
+        #signin-btn, #signup-btn, #forgot-send-btn, #forgot-reset-btn { box-shadow: var(--shadow-brand), inset 0 1px 0 rgba(255,255,255,0.18); }
+
+        @media (max-width: 768px) {
+            .app-header { display: none !important; }
+            .dash-title, .board-title { font-size: 24px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+        }
     </style>
 </head>
 
@@ -477,61 +663,70 @@
 ════════════════════════════════════════════════════════ -->
 <div id="login-screen" class="fixed inset-0 flex items-center justify-center z-50 hidden" style="background:var(--bg-base)">
 
-    <div style="position:absolute;top:-120px;left:-120px;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(108,143,255,0.12) 0%,transparent 70%);pointer-events:none"></div>
-    <div style="position:absolute;bottom:-80px;right:-80px;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,rgba(16,185,129,0.08) 0%,transparent 70%);pointer-events:none"></div>
+    <div style="position:absolute;top:-120px;left:-120px;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb, var(--brand) 12%, transparent) 0%,transparent 70%);pointer-events:none"></div>
+    <div style="position:absolute;bottom:-80px;right:-80px;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,rgba(139,92,246,0.10) 0%,transparent 70%);pointer-events:none"></div>
 
-    <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);position:relative;z-index:1" class="rounded-[24px] p-[40px] w-full max-w-[440px] mx-6 shadow-2xl">
+    <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);position:relative;z-index:1" class="auth-card rounded-[24px] p-[40px] w-full max-w-[440px] mx-6 shadow-2xl">
 
         <div class="mb-8">
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
-                <span style="font-size:26px">⬡</span>
-                <h1 style="font-family:'Syne',sans-serif;font-size:32px;font-weight:800;letter-spacing:-1.5px;color:var(--text-main);line-height:1">Task<span style="color:var(--brand)">Flow</span></h1>
+                <span class="brand-mark lg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 7h9M5 12h14M5 17h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+                <h1 style="font-family:var(--font-display);font-size:32px;font-weight:800;letter-spacing:-1.5px;color:var(--text-main);line-height:1">Task<span class="wordmark-accent">Flow</span></h1>
             </div>
             <p id="auth-subtitle" style="color:var(--text-muted);font-size:14px">Welcome back — sign in to continue</p>
         </div>
 
-        <div style="display:flex;background:var(--bg-element);border:1px solid var(--border-strong);border-radius:14px;padding:4px;margin-bottom:28px;gap:4px">
-            <button id="tab-signin" onclick="switchAuthTab('signin')" style="flex:1;padding:9px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all 0.2s;background:var(--brand);color:white">Sign In</button>
-            <button id="tab-signup" onclick="switchAuthTab('signup')" style="flex:1;padding:9px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all 0.2s;background:transparent;color:var(--text-muted)">Sign Up</button>
+        <div class="auth-tabs" role="tablist">
+            <button id="tab-signin" class="auth-tab is-active" onclick="switchAuthTab('signin')">Sign In</button>
+            <button id="tab-signup" class="auth-tab" onclick="switchAuthTab('signup')">Sign Up</button>
+        </div>
+
+        <!-- Google / Apple: always shown; moved by auth-providers.js to sit under the active form's main button.
+             The server answers "not set up yet" for a provider without credentials. -->
+        <div id="auth-social" class="auth-social" hidden>
+            <div class="auth-divider" role="separator"><span>or continue with</span></div>
+            <a id="auth-google-btn" class="social-btn social-google" href="/api/auth/google/start" onclick="markSocialBusy(this)" hidden><svg class="social-icon" width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Continue with Google</span></a>
+            <a id="auth-apple-btn" class="social-btn social-apple" href="/api/auth/apple/start" onclick="markSocialBusy(this)" hidden><svg class="social-icon" width="16" height="19" viewBox="0 0 814 1000" aria-hidden="true" focusable="false" fill="currentColor"><path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76.5 0-103.7 40.8-165.9 40.8s-105.6-57-155.5-127C46.7 790.7 0 663 0 541.8c0-194.4 126.4-297.5 250.8-297.5 66.1 0 121.2 43.4 162.7 43.4 39.5 0 101.1-46 176.3-46 28.5 0 130.9 2.6 198.3 99.2zm-234-181.5c31.1-36.9 53.1-88.1 53.1-139.3 0-7.1-.6-14.3-1.9-20.1-50.6 1.9-110.8 33.7-147.1 75.8-28.5 32.4-55.1 83.6-55.1 135.5 0 7.8 1.3 15.6 1.9 18.1 3.2.6 8.4 1.3 13.6 1.3 45.4 0 102.5-30.4 135.5-71.3z"/></svg><span>Continue with Apple</span></a>
         </div>
 
         <!-- Sign In form -->
         <div id="form-signin">
             <div style="margin-bottom:14px">
-                <label style="display:block;font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px">Email</label>
-                <input id="signin-email" type="email" placeholder="you@example.com" class="tf-input">
+                <label for="signin-email" class="auth-label">Email</label>
+                <input id="signin-email" type="email" placeholder="you@example.com" class="tf-input" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false">
             </div>
             <div style="margin-bottom:4px">
-                <label style="display:block;font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px">Password</label>
+                <label for="signin-password" class="auth-label">Password</label>
                 <div style="position:relative">
-                    <input id="signin-password" type="password" placeholder="Your password..." class="tf-input" style="padding-right:44px">
-                    <button onclick="togglePwd('signin-password',this)" style="position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:16px;line-height:1"><i class="fi fi-rr-eye"></i></button>
+                    <input id="signin-password" type="password" placeholder="Your password..." class="tf-input" style="padding-right:44px" autocomplete="current-password">
+                    <button type="button" aria-label="Show or hide password" onclick="togglePwd('signin-password',this)" style="position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:16px;line-height:1"><i class="fi fi-rr-eye"></i></button>
                 </div>
             </div>
             <!-- Forgot password link -->
             <div style="text-align:right;margin-bottom:10px;margin-top:6px">
                 <span onclick="openForgotPassword()" style="font-size:13px;color:var(--brand);cursor:pointer;font-weight:600">Forgot password?</span>
             </div>
-            <p id="signin-error" style="font-size:12px;margin-bottom:14px;display:none;padding:9px 12px;border-radius:10px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);color:var(--status-danger)"></p>
-            <button id="signin-btn" onclick="handleSignIn()" style="background:var(--brand);color:white;border-radius:12px;padding:13px;width:100%;font-size:15px;font-weight:600;cursor:pointer;border:none;transition:opacity 0.2s;margin-top:4px">Sign In →</button>
+            <div id="signin-captcha" class="tf-captcha"></div>
+            <p id="signin-error" role="alert" aria-live="polite" style="font-size:12px;margin-bottom:14px;display:none;padding:9px 12px;border-radius:10px;background:color-mix(in srgb, var(--status-danger) 8%, transparent);border:1px solid color-mix(in srgb, var(--status-danger) 20%, transparent);color:var(--status-danger)"></p>
+            <button id="signin-btn" onclick="handleSignIn()" style="background:var(--brand-fill);color:white;border-radius:12px;padding:13px;width:100%;font-size:15px;font-weight:600;cursor:pointer;border:none;transition:opacity 0.2s;margin-top:4px">Sign In →</button>
             <p style="text-align:center;font-size:13px;color:var(--text-muted);margin-top:18px">Don't have an account? <span onclick="switchAuthTab('signup')" style="color:var(--brand);cursor:pointer;font-weight:600">Sign up free</span></p>
         </div>
 
         <!-- Sign Up form -->
         <div id="form-signup" style="display:none">
             <div style="margin-bottom:14px">
-                <label style="display:block;font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px">Full Name</label>
-                <input id="signup-name" type="text" placeholder="Your name..." class="tf-input">
+                <label for="signup-name" class="auth-label">Full Name</label>
+                <input id="signup-name" type="text" placeholder="Your name..." class="tf-input" autocomplete="name">
             </div>
             <div style="margin-bottom:14px">
-                <label style="display:block;font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px">Email</label>
-                <input id="signup-email" type="email" placeholder="you@example.com" class="tf-input">
+                <label for="signup-email" class="auth-label">Email</label>
+                <input id="signup-email" type="email" placeholder="you@example.com" class="tf-input" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false">
             </div>
             <div style="margin-bottom:14px">
                 <label style="display:block;font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px">Password <span style="color:var(--text-muted);font-weight:400;text-transform:none;letter-spacing:0">(min. 6 chars)</span></label>
                 <div style="position:relative">
-                    <input id="signup-password" type="password" placeholder="Create a password..." class="tf-input" style="padding-right:44px" oninput="updateStrength(this.value)">
-                    <button onclick="togglePwd('signup-password',this)" style="position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:16px;line-height:1"><i class="fi fi-rr-eye"></i></button>
+                    <input id="signup-password" type="password" placeholder="Create a password..." class="tf-input" style="padding-right:44px" oninput="updateStrength(this.value)" autocomplete="new-password" aria-label="Password (minimum 6 characters)">
+                    <button type="button" aria-label="Show or hide password" onclick="togglePwd('signup-password',this)" style="position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:16px;line-height:1"><i class="fi fi-rr-eye"></i></button>
                 </div>
                 <div style="margin-top:8px;display:flex;gap:4px" id="strength-bars">
                     <div class="strength-bar" style="flex:1;height:3px;border-radius:99px;background:var(--border-strong);transition:background 0.3s"></div>
@@ -560,8 +755,9 @@
                 <label style="display:block;font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px">Your Answer</label>
                 <input id="signup-sa" type="text" placeholder="Your answer..." class="tf-input">
             </div>
-            <p id="signup-error" style="color:var(--status-danger);font-size:12px;margin-bottom:14px;display:none;padding:9px 12px;border-radius:10px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2)"></p>
-            <button id="signup-btn" onclick="handleSignUp()" style="background:var(--brand);color:white;border-radius:12px;padding:13px;width:100%;font-size:15px;font-weight:600;cursor:pointer;border:none;transition:opacity 0.2s;margin-top:4px">Create Account →</button>
+            <div id="signup-captcha" class="tf-captcha"></div>
+            <p id="signup-error" role="alert" aria-live="polite" style="color:var(--status-danger);font-size:12px;margin-bottom:14px;display:none;padding:9px 12px;border-radius:10px;background:color-mix(in srgb, var(--status-danger) 8%, transparent);border:1px solid color-mix(in srgb, var(--status-danger) 20%, transparent)"></p>
+            <button id="signup-btn" onclick="handleSignUp()" style="background:var(--brand-fill);color:white;border-radius:12px;padding:13px;width:100%;font-size:15px;font-weight:600;cursor:pointer;border:none;transition:opacity 0.2s;margin-top:4px">Create Account →</button>
             <p style="text-align:center;font-size:13px;color:var(--text-muted);margin-top:18px">Already have an account? <span onclick="switchAuthTab('signin')" style="color:var(--brand);cursor:pointer;font-weight:600">Sign in</span></p>
             <p style="text-align:center;font-size:11px;color:var(--text-muted);margin-top:10px;opacity:0.7">🛡 The first account created becomes the workspace admin</p>
         </div>
@@ -579,8 +775,8 @@
         <div id="forgot-step1" style="padding:36px" class="fp-step">
             <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px">
                 <div>
-                    <div style="width:46px;height:46px;border-radius:14px;background:var(--brand-dim);border:1px solid rgba(108,143,255,0.25);display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:14px">🔐</div>
-                    <h2 style="font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:var(--text-main)">Reset Password</h2>
+                    <div style="width:46px;height:46px;border-radius:14px;background:var(--brand-dim);border:1px solid color-mix(in srgb, var(--brand) 25%, transparent);display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:14px">🔐</div>
+                    <h2 style="font-family:var(--font-display);font-size:22px;font-weight:700;color:var(--text-main)">Reset Password</h2>
                     <p style="font-size:13px;color:var(--text-muted);margin-top:4px">We'll email you a link to choose a new password</p>
                 </div>
                 <button onclick="closeForgotPassword()" style="background:var(--bg-element);border:1px solid var(--border-strong);color:var(--text-muted);border-radius:10px;padding:8px 12px;cursor:pointer;font-size:15px;line-height:1;flex-shrink:0" onmouseover="this.style.borderColor='var(--brand)';this.style.color='var(--brand)'" onmouseout="this.style.borderColor='var(--border-strong)';this.style.color='var(--text-muted)'">✕</button>
@@ -591,9 +787,9 @@
                 <input id="forgot-email" type="email" placeholder="you@example.com" class="tf-input">
             </div>
 
-            <button onclick="sendResetEmail()" id="forgot-send-btn" style="background:var(--brand);color:white;border:none;border-radius:12px;padding:13px;width:100%;font-size:15px;font-weight:600;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">Send reset link ✉</button>
+            <button onclick="sendResetEmail()" id="forgot-send-btn" style="background:var(--brand-fill);color:white;border:none;border-radius:12px;padding:13px;width:100%;font-size:15px;font-weight:600;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">Send reset link ✉</button>
 
-            <p id="forgot-sent" style="font-size:13px;margin-top:14px;display:none;padding:10px 14px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);color:var(--status-done)"></p>
+            <p id="forgot-sent" style="font-size:13px;margin-top:14px;display:none;padding:10px 14px;border-radius:10px;background:color-mix(in srgb, var(--status-done) 8%, transparent);border:1px solid color-mix(in srgb, var(--status-done) 20%, transparent);color:var(--status-done)"></p>
 
             <p id="forgot-sq-toggle" style="text-align:center;font-size:13px;color:var(--text-muted);margin-top:16px">Can't access your email? <span onclick="showSecurityQuestionOption()" style="color:var(--brand);cursor:pointer;font-weight:600">Answer your security question</span></p>
 
@@ -601,7 +797,7 @@
                 <button onclick="loadSecurityQuestion()" id="forgot-find-btn" style="background:var(--bg-element);border:1px solid var(--border-strong);color:var(--text-main);border-radius:12px;padding:11px 18px;width:100%;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s;margin-bottom:16px" onmouseover="this.style.borderColor='var(--brand)';this.style.color='var(--brand)'" onmouseout="this.style.borderColor='var(--border-strong)';this.style.color='var(--text-main)'">Show my security question →</button>
 
                 <div id="forgot-question-block" style="display:none">
-                    <div style="background:var(--brand-dim);border:1px solid rgba(108,143,255,0.2);border-radius:12px;padding:14px 16px;margin-bottom:16px">
+                    <div style="background:var(--brand-dim);border:1px solid color-mix(in srgb, var(--brand) 20%, transparent);border-radius:12px;padding:14px 16px;margin-bottom:16px">
                         <p style="font-size:11px;font-weight:700;color:var(--brand);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px">Your Security Question</p>
                         <p id="forgot-question-text" style="font-size:14px;color:var(--text-main);font-weight:500;line-height:1.5"></p>
                     </div>
@@ -610,11 +806,11 @@
                         <input id="forgot-answer" type="text" placeholder="Type your answer here..." class="tf-input">
                         <p style="font-size:11px;color:var(--text-muted);margin-top:6px">⚠ Answers are not case-sensitive</p>
                     </div>
-                    <button onclick="verifySecurityAnswer()" id="forgot-verify-btn" style="background:var(--brand);color:white;border:none;border-radius:12px;padding:13px;width:100%;font-size:15px;font-weight:600;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">Verify Answer →</button>
+                    <button onclick="verifySecurityAnswer()" id="forgot-verify-btn" style="background:var(--brand-fill);color:white;border:none;border-radius:12px;padding:13px;width:100%;font-size:15px;font-weight:600;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">Verify Answer →</button>
                 </div>
             </div>
 
-            <p id="forgot-error" style="font-size:13px;margin-top:14px;display:none;padding:10px 14px;border-radius:10px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);color:var(--status-danger)"></p>
+            <p id="forgot-error" style="font-size:13px;margin-top:14px;display:none;padding:10px 14px;border-radius:10px;background:color-mix(in srgb, var(--status-danger) 8%, transparent);border:1px solid color-mix(in srgb, var(--status-danger) 20%, transparent);color:var(--status-danger)"></p>
 
             <p style="text-align:center;font-size:13px;color:var(--text-muted);margin-top:18px">Remember it? <span onclick="closeForgotPassword()" style="color:var(--brand);cursor:pointer;font-weight:600">Back to sign in</span></p>
         </div>
@@ -623,8 +819,8 @@
         <div id="forgot-step2" style="padding:36px;display:none" class="fp-step">
             <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px">
                 <div>
-                    <div style="width:46px;height:46px;border-radius:14px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.25);display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:14px">✅</div>
-                    <h2 style="font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:var(--text-main)">Set New Password</h2>
+                    <div style="width:46px;height:46px;border-radius:14px;background:color-mix(in srgb, var(--status-done) 12%, transparent);border:1px solid color-mix(in srgb, var(--status-done) 25%, transparent);display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:14px">✅</div>
+                    <h2 style="font-family:var(--font-display);font-size:22px;font-weight:700;color:var(--text-main)">Set New Password</h2>
                     <p id="forgot-step2-subtitle" style="font-size:13px;color:var(--status-done);margin-top:4px">Identity verified — choose a strong password</p>
                 </div>
                 <button onclick="closeForgotPassword()" style="background:var(--bg-element);border:1px solid var(--border-strong);color:var(--text-muted);border-radius:10px;padding:8px 12px;cursor:pointer;font-size:15px;line-height:1;flex-shrink:0" onmouseover="this.style.borderColor='var(--brand)'" onmouseout="this.style.borderColor='var(--border-strong)'">✕</button>
@@ -649,8 +845,8 @@
                 <input id="forgot-confirmpwd" type="password" placeholder="Repeat new password..." class="tf-input">
             </div>
 
-            <p id="forgot-reset-error" style="font-size:13px;margin-bottom:14px;display:none;padding:10px 14px;border-radius:10px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);color:var(--status-danger)"></p>
-            <button onclick="submitNewPassword()" id="forgot-reset-btn" style="background:var(--brand);color:white;border:none;border-radius:12px;padding:13px;width:100%;font-size:15px;font-weight:600;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">Reset Password ✓</button>
+            <p id="forgot-reset-error" style="font-size:13px;margin-bottom:14px;display:none;padding:10px 14px;border-radius:10px;background:color-mix(in srgb, var(--status-danger) 8%, transparent);border:1px solid color-mix(in srgb, var(--status-danger) 20%, transparent);color:var(--status-danger)"></p>
+            <button onclick="submitNewPassword()" id="forgot-reset-btn" style="background:var(--brand-fill);color:white;border:none;border-radius:12px;padding:13px;width:100%;font-size:15px;font-weight:600;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">Reset Password ✓</button>
             <p id="forgot-restart" style="display:none;text-align:center;font-size:13px;color:var(--text-muted);margin-top:16px">Need a new link? <span role="button" tabindex="0" onclick="openForgotPassword()" onkeydown="if(event.key==='Enter')openForgotPassword()" style="color:var(--brand);cursor:pointer;font-weight:600">Request a new reset link</span></p>
         </div>
 
@@ -663,12 +859,12 @@
 <div id="members-panel" class="fixed inset-0 modal-bg flex items-center justify-center z-50 hidden">
     <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);width:100%;max-width:400px;border-radius:24px;padding:32px;display:flex;flex-direction:column;gap:20px;max-height:90vh;overflow-y:auto">
         <div class="flex items-center justify-between">
-            <h3 style="font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:var(--text-main)">Team Members</h3>
+            <h3 style="font-family:var(--font-display);font-size:22px;font-weight:700;color:var(--text-main)">Team Members</h3>
             <button onclick="closeMembersPanel()" class="tap-target" aria-label="Close team members" style="color:var(--text-muted);font-size:20px;cursor:pointer;background:none;border:none;line-height:1;transition:color 0.18s" onmouseover="this.style.color='var(--text-main)'" onmouseout="this.style.color='var(--text-muted)'">✕</button>
         </div>
         <div class="flex gap-2">
             <input id="new-member-input" type="text" placeholder="Member name..." class="tf-input" style="border-radius:10px;padding:10px 14px">
-            <button onclick="addMember()" style="background:var(--brand);color:white;border-radius:10px;padding:10px 20px;font-size:13px;font-weight:600;cursor:pointer;border:none;white-space:nowrap;transition:opacity 0.2s" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">Add</button>
+            <button onclick="addMember()" style="background:var(--brand-fill);color:white;border-radius:10px;padding:10px 20px;font-size:13px;font-weight:600;cursor:pointer;border:none;white-space:nowrap;transition:opacity 0.2s" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">Add</button>
         </div>
         <div id="members-list" class="flex flex-col gap-2"></div>
     </div>
@@ -680,12 +876,12 @@
 <div id="projects-panel" class="fixed inset-0 modal-bg flex items-center justify-end z-50 hidden">
     <div style="background:var(--bg-surface);border-left:1px solid var(--border-subtle);width:100%;max-width:340px;height:100%;padding:32px;display:flex;flex-direction:column;gap:20px;overflow-y:auto">
         <div class="flex items-center justify-between">
-            <h3 style="font-family:'Syne',sans-serif;font-size:20px;font-weight:700;color:var(--text-main)">Projects</h3>
+            <h3 style="font-family:var(--font-display);font-size:20px;font-weight:700;color:var(--text-main)">Projects</h3>
             <button onclick="closeProjectsPanel()" class="tap-target" aria-label="Close projects" style="color:var(--text-muted);font-size:20px;cursor:pointer;background:none;border:none;line-height:1">✕</button>
         </div>
         <div class="flex gap-2">
             <input id="new-project-input" type="text" placeholder="Project name..." class="tf-input" style="border-radius:10px;padding:10px 14px">
-            <button onclick="addProject()" style="background:var(--brand);color:white;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:600;cursor:pointer;border:none;white-space:nowrap">Add</button>
+            <button onclick="addProject()" style="background:var(--brand-fill);color:white;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:600;cursor:pointer;border:none;white-space:nowrap">Add</button>
         </div>
         <div id="projects-list" class="flex flex-col gap-2"></div>
     </div>
@@ -703,40 +899,40 @@
         </button>
         <div id="sidebar-inner">
             <div style="padding:24px 16px 20px;display:flex;align-items:center;gap:10px;overflow:hidden">
-                <span style="font-size:22px;flex-shrink:0">⬡</span>
+                <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 7h9M5 12h14M5 17h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span>
                 <div class="sidebar-label">
-                    <h1 style="font-family:'Syne',sans-serif;font-size:20px;font-weight:800;letter-spacing:-1px;color:var(--text-main);line-height:1">Task<span style="color:var(--brand)">Flow</span></h1>
+                    <h1 style="font-family:var(--font-display);font-size:20px;font-weight:800;letter-spacing:-1px;color:var(--text-main);line-height:1">Task<span class="wordmark-accent">Flow</span></h1>
                     <p style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-top:1px">Workspace</p>
                 </div>
             </div>
             <nav style="padding:0 10px;flex:1">
                 <p class="sidebar-section-label" style="font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:var(--text-muted);padding:0 8px;margin-bottom:8px">Menu</p>
                 <div class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')" title="Dashboard">
-                    <span class="nav-icon"><img src="./assets/Icon (3).png" alt=""></span>
+                    <span class="nav-icon"><i class="fi fi-rr-apps" aria-hidden="true"></i></span>
                     <span class="sidebar-label">Dashboard</span>
                 </div>
                 <div class="nav-item" data-view="kanban" onclick="switchView('kanban')" title="Kanban Board">
-                    <span class="nav-icon"><img src="./assets/Icon (4).png" alt=""></span>
+                    <span class="nav-icon"><i class="fi fi-rr-layout-fluid" aria-hidden="true"></i></span>
                     <span class="sidebar-label">Task Board</span>
                 </div>
                 <div class="sidebar-section-label" style="height:1px;background:var(--border-subtle);margin:14px 8px 14px"></div>
                 <p class="sidebar-section-label" style="font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:var(--text-muted);padding:0 8px;margin-bottom:8px">Actions</p>
                 <div class="nav-item" onclick="openMembersPanel()" title="Team Members">
-                    <span class="nav-icon"><img src="./assets/team icon.png" alt=""></span>
+                    <span class="nav-icon"><i class="fi fi-rr-users-alt" aria-hidden="true"></i></span>
                     <span class="sidebar-label">Team Members</span>
                 </div>
                 <div class="nav-item" onclick="openProjectsPanel()" title="Projects">
-                    <span class="nav-icon"><img src="./assets/projects.png" alt=""></span>
+                    <span class="nav-icon"><i class="fi fi-rr-folder" aria-hidden="true"></i></span>
                     <span class="sidebar-label">Projects</span>
                 </div>
                 <div id="nav-settings" class="nav-item" data-view="settings" onclick="switchView('settings')" title="Admin Settings" style="display:none">
-                    <span class="nav-icon"><img src="./assets/settings.png" alt=""></span>
+                    <span class="nav-icon"><i class="fi fi-rr-settings" aria-hidden="true"></i></span>
                     <span class="sidebar-label">Admin Settings</span>
                 </div>
             </nav>
             <div class="sidebar-bottom-full" style="padding:14px 16px 22px;border-top:1px solid var(--border-subtle)">
                 <div id="user-card" onclick="openAccountModal()" title="Account Settings" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-element);border:1px solid var(--border-strong);border-radius:12px;margin-bottom:12px;cursor:pointer;transition:border-color 0.18s" onmouseover="this.style.borderColor='var(--brand)'" onmouseout="this.style.borderColor='var(--border-strong)'">
-                    <div id="user-avatar" style="width:34px;height:34px;border-radius:50%;background:var(--brand-dim);border:1px solid rgba(108,143,255,0.3);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--brand);flex-shrink:0">?</div>
+                    <div id="user-avatar" style="width:34px;height:34px;border-radius:50%;background:var(--brand-dim);border:1px solid color-mix(in srgb, var(--brand) 30%, transparent);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--brand);flex-shrink:0">?</div>
                     <div style="min-width:0">
                         <div id="user-name" style="font-size:13px;font-weight:600;color:var(--text-main);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</div>
                         <div id="user-email" style="font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
@@ -755,9 +951,9 @@
                 </button>
             </div>
             <div class="sidebar-bottom-mini" style="border-top:1px solid var(--border-subtle);padding-top:14px">
-                <div id="user-avatar-mini" style="width:32px;height:32px;border-radius:50%;background:var(--brand-dim);border:1px solid rgba(108,143,255,0.3);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--brand)">?</div>
-                <button onclick="const cur=document.documentElement.getAttribute('data-theme');toggleTheme(cur==='light');" title="Toggle theme" style="background:none;border:none;font-size:18px;cursor:pointer;padding:6px;border-radius:8px;color:var(--text-muted);transition:background 0.18s" onmouseover="this.style.background='var(--bg-element)'" onmouseout="this.style.background='none'"></button>
-                <button onclick="logout()" title="Sign Out" style="background:none;border:none;font-size:18px;cursor:pointer;padding:6px;border-radius:8px;color:var(--text-muted);transition:background 0.18s" onmouseover="this.style.background='rgba(239,68,68,0.12)';this.style.color='var(--status-danger)'" onmouseout="this.style.background='none';this.style.color='var(--text-muted)'">⏻</button>
+                <div id="user-avatar-mini" style="width:32px;height:32px;border-radius:50%;background:var(--brand-dim);border:1px solid color-mix(in srgb, var(--brand) 30%, transparent);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--brand)">?</div>
+                <button onclick="const cur=document.documentElement.getAttribute('data-theme');toggleTheme(cur==='light');" title="Toggle theme" aria-label="Toggle theme" style="background:none;border:none;font-size:16px;cursor:pointer;padding:8px;border-radius:8px;color:var(--text-muted);transition:background 0.18s;line-height:1" onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='none'"><i class="fi fi-rr-moon"></i></button>
+                <button onclick="logout()" title="Sign Out" style="background:none;border:none;font-size:18px;cursor:pointer;padding:6px;border-radius:8px;color:var(--text-muted);transition:background 0.18s" onmouseover="this.style.background='color-mix(in srgb, var(--status-danger) 12%, transparent)';this.style.color='var(--status-danger)'" onmouseout="this.style.background='none';this.style.color='var(--text-muted)'" aria-label="Sign out"><i class="fi fi-rr-exit"></i></button>
             </div>
         </div>
     </aside>
@@ -765,20 +961,20 @@
     <!-- Main Content -->
     <div class="flex-1 flex flex-col overflow-hidden">
 
-        <header style="background:var(--bg-surface);border-bottom:1px solid var(--border-subtle);padding:14px 28px;display:flex;align-items:center;gap:16px;flex-shrink:0;position:relative">
-            <div id="page-title" style="font-family:'Syne',sans-serif;font-size:18px;font-weight:700;color:var(--text-main)">Dashboard</div>
+        <header class="app-header">
+            <nav class="crumbs" aria-label="Breadcrumb"><span>Workspace</span><span class="crumb-sep" aria-hidden="true">/</span><span id="page-title" class="crumb-current" aria-current="page">Dashboard</span></nav>
             <div class="flex-1"></div>
-            <div id="error-banner" style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:var(--status-danger);border-radius:10px;padding:8px 14px;font-size:13px;display:none">⚠ <span id="error-text"></span></div>
+            <div id="error-banner" style="background:color-mix(in srgb, var(--status-danger) 10%, transparent);border:1px solid color-mix(in srgb, var(--status-danger) 30%, transparent);color:var(--status-danger);border-radius:10px;padding:8px 14px;font-size:13px;display:none">⚠ <span id="error-text"></span></div>
         </header>
 
         <!-- Mobile top navbar -->
-        <nav id="mobile-nav" style="background:var(--bg-surface);border-bottom:1px solid var(--border-subtle);padding:0 16px;align-items:center;gap:12px;flex-shrink:0;position:relative;z-index:50">
+        <nav id="mobile-nav" style="padding:0 16px;align-items:center;gap:12px;flex-shrink:0;position:relative;z-index:50">
             <button id="hamburger-btn" onclick="toggleMobileMenu()" style="background:none;border:none;cursor:pointer;padding:14px 4px;display:flex;flex-direction:column;gap:5px;justify-content:center" aria-label="Menu">
                 <span class="ham-line" style="display:block;width:22px;height:2px;background:var(--text-main);border-radius:2px;transition:all 0.25s"></span>
                 <span class="ham-line" style="display:block;width:22px;height:2px;background:var(--text-main);border-radius:2px;transition:all 0.25s"></span>
                 <span class="ham-line" style="display:block;width:22px;height:2px;background:var(--text-main);border-radius:2px;transition:all 0.25s"></span>
             </button>
-            <span style="font-family:'Syne',sans-serif;font-size:20px;font-weight:800;letter-spacing:-1px;color:var(--text-main)">Task<span style="color:var(--brand)">Flow</span></span>
+            <span style="display:inline-flex;align-items:center;gap:9px"><span class="brand-mark sm" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 7h9M5 12h14M5 17h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span><span style="font-family:var(--font-display);font-size:19px;font-weight:800;letter-spacing:-0.035em;color:var(--text-main)">Task<span class="wordmark-accent">Flow</span></span></span>
             <div style="flex:1"></div>
             <label id="theme-toggle-mobile" style="position:relative;width:42px;height:24px;flex-shrink:0">
                 <input type="checkbox" id="theme-check-mobile" onchange="toggleTheme(this.checked)" style="opacity:0;width:0;height:0" aria-label="Dark mode">
@@ -788,14 +984,14 @@
                 <span id="mobile-user-avatar" class="avatar-circle">?</span>
             </button>
             <div id="mobile-menu">
-                <div id="mob-nav-dashboard" class="mobile-nav-item active" onclick="switchView('dashboard');closeMobileMenu()"><span style="display:inline-flex;align-items:center"><img src="./assets/Icon (3).png" alt="Dashboard" style="width:18px;height:18px;margin-right:10px"></span> Dashboard</div>
-                <div id="mob-nav-kanban" class="mobile-nav-item" onclick="switchView('kanban');closeMobileMenu()"><span style="display:inline-flex;align-items:center"><img src="./assets/Icon (4).png" alt="Task Board" style="width:18px;height:18px;margin-right:10px"></span> Task Board</div>
+                <div id="mob-nav-dashboard" class="mobile-nav-item active" onclick="switchView('dashboard');closeMobileMenu()"><span style="display:inline-flex;align-items:center"><i class="fi fi-rr-apps" aria-hidden="true" style="font-size:17px;margin-right:12px;line-height:1"></i></span> Dashboard</div>
+                <div id="mob-nav-kanban" class="mobile-nav-item" onclick="switchView('kanban');closeMobileMenu()"><span style="display:inline-flex;align-items:center"><i class="fi fi-rr-layout-fluid" aria-hidden="true" style="font-size:17px;margin-right:12px;line-height:1"></i></span> Task Board</div>
                 <div class="mobile-nav-divider"></div>
-                <div class="mobile-nav-item" onclick="openMembersPanel();closeMobileMenu()"><span style="display:inline-flex;align-items:center"><img src="./assets/team icon.png" alt="Team" style="width:18px;height:18px;margin-right:10px"></span> Team Members</div>
-                <div class="mobile-nav-item" onclick="openProjectsPanel();closeMobileMenu()"><span style="display:inline-flex;align-items:center"><img src="./assets/projects.png" alt="Projects" style="width:18px;height:18px;margin-right:10px"></span> Projects</div>
+                <div class="mobile-nav-item" onclick="openMembersPanel();closeMobileMenu()"><span style="display:inline-flex;align-items:center"><i class="fi fi-rr-users-alt" aria-hidden="true" style="font-size:17px;margin-right:12px;line-height:1"></i></span> Team Members</div>
+                <div class="mobile-nav-item" onclick="openProjectsPanel();closeMobileMenu()"><span style="display:inline-flex;align-items:center"><i class="fi fi-rr-folder" aria-hidden="true" style="font-size:17px;margin-right:12px;line-height:1"></i></span> Projects</div>
                 <div class="mobile-nav-divider"></div>
                 <div id="mob-nav-account" class="mobile-nav-item" onclick="openAccountModal();closeMobileMenu()"><span style="display:inline-flex;align-items:center"><i class="fi fi-rr-user" style="font-size:18px;margin-right:10px"></i></span> My Account</div>
-                <div id="mob-nav-settings" class="mobile-nav-item" onclick="switchView('settings');closeMobileMenu()" style="display:none"><span style="display:inline-flex;align-items:center"><img src="./assets/settings.png" alt="" style="width:18px;height:18px;margin-right:10px"></span> Admin Settings</div>
+                <div id="mob-nav-settings" class="mobile-nav-item" onclick="switchView('settings');closeMobileMenu()" style="display:none"><span style="display:inline-flex;align-items:center"><i class="fi fi-rr-settings" aria-hidden="true" style="font-size:17px;margin-right:12px;line-height:1"></i></span> Admin Settings</div>
                 <div class="mobile-nav-divider"></div>
                 <div class="mobile-nav-item" onclick="logout()" style="color:var(--status-danger)"><span style="display:inline-flex;align-items:center"><i class="fi fi-br-exit" style="font-size:18px;margin-right:10px"></i></span> Sign Out</div>
             </div>
@@ -841,7 +1037,7 @@
                         </div>
                     </div>
                     <div class="kpi-card fade-up delay-1">
-                        <div class="kpi-icon" style="background:rgba(16,185,129,0.12);color:var(--status-done)"><i class="fi fi-rr-check-circle"></i></div>
+                        <div class="kpi-icon" style="background:color-mix(in srgb, var(--status-done) 12%, transparent);color:var(--status-done)"><i class="fi fi-rr-check-circle"></i></div>
                         <div class="kpi-body">
                             <div class="kpi-label">Completion Rate</div>
                             <div class="kpi-value" id="ds-rate">0%</div>
@@ -849,7 +1045,7 @@
                         </div>
                     </div>
                     <div class="kpi-card fade-up delay-2">
-                        <div class="kpi-icon" style="background:rgba(239,68,68,0.12);color:var(--status-danger)"><i class="fi fi-rr-triangle-warning"></i></div>
+                        <div class="kpi-icon" style="background:color-mix(in srgb, var(--status-danger) 12%, transparent);color:var(--status-danger)"><i class="fi fi-rr-triangle-warning"></i></div>
                         <div class="kpi-body">
                             <div class="kpi-label">Overdue</div>
                             <div class="kpi-value" id="ds-overdue-count">0</div>
@@ -982,7 +1178,7 @@
                     </div>
                     <div id="kanban-columns-view" class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
                         <!-- To Do -->
-                        <div class="kanban-column" data-col-status="To Do" ondragover="onColumnDragOver(event)" ondragleave="onColumnDragLeave(event)" ondrop="onColumnDrop(event, 'To Do')" style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:16px;padding:24px;min-height:400px;display:flex;flex-direction:column">
+                        <div class="kanban-column" data-col-status="To Do" ondragover="onColumnDragOver(event)" ondragleave="onColumnDragLeave(event)" ondrop="onColumnDrop(event, 'To Do')" >
                             <div class="kanban-col-header flex items-center justify-between mb-5" draggable="true" ondragstart="onColumnDragStart(event, 'To Do')" ondragend="onColumnDragEnd()" title="Drag to reorder columns">
                                 <div style="display:flex;align-items:center;gap:8px">
                                     <span class="col-drag-handle"></span>
@@ -995,7 +1191,7 @@
                             <div id="todo-container" data-status="To Do" class="drop-zone flex-1 flex flex-col gap-4 min-h-[80px]"></div>
                         </div>
                         <!-- In Progress -->
-                        <div class="kanban-column" data-col-status="In Progress" ondragover="onColumnDragOver(event)" ondragleave="onColumnDragLeave(event)" ondrop="onColumnDrop(event, 'In Progress')" style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:16px;padding:24px;min-height:400px;display:flex;flex-direction:column">
+                        <div class="kanban-column" data-col-status="In Progress" ondragover="onColumnDragOver(event)" ondragleave="onColumnDragLeave(event)" ondrop="onColumnDrop(event, 'In Progress')" >
                             <div class="kanban-col-header flex items-center justify-between mb-5" draggable="true" ondragstart="onColumnDragStart(event, 'In Progress')" ondragend="onColumnDragEnd()" title="Drag to reorder columns">
                                 <div style="display:flex;align-items:center;gap:8px">
                                     <span class="col-drag-handle"></span>
@@ -1008,7 +1204,7 @@
                             <div id="inprogress-container" data-status="In Progress" class="drop-zone flex-1 flex flex-col gap-4 min-h-[80px]"></div>
                         </div>
                         <!-- Done -->
-                        <div class="kanban-column" data-col-status="Done" ondragover="onColumnDragOver(event)" ondragleave="onColumnDragLeave(event)" ondrop="onColumnDrop(event, 'Done')" style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:16px;padding:24px;min-height:400px;display:flex;flex-direction:column">
+                        <div class="kanban-column" data-col-status="Done" ondragover="onColumnDragOver(event)" ondragleave="onColumnDragLeave(event)" ondrop="onColumnDrop(event, 'Done')" >
                             <div class="kanban-col-header flex items-center justify-between mb-5" draggable="true" ondragstart="onColumnDragStart(event, 'Done')" ondragend="onColumnDragEnd()" title="Drag to reorder columns">
                                 <div style="display:flex;align-items:center;gap:8px">
                                     <span class="col-drag-handle"></span>
@@ -1028,12 +1224,12 @@
             <div id="view-settings" class="view">
                 <div id="settings-locked" style="display:none;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;gap:16px;text-align:center">
                     <div style="font-size:48px">🔒</div>
-                    <h2 style="font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:var(--text-main)">Admin Access Only</h2>
+                    <h2 style="font-family:var(--font-display);font-size:22px;font-weight:700;color:var(--text-main)">Admin Access Only</h2>
                     <p style="color:var(--text-muted);font-size:14px;max-width:320px">This page is restricted to workspace administrators. Your own profile is in <a href="#" onclick="openAccountModal();return false" style="color:var(--brand);font-weight:600">My Account</a>.</p>
                 </div>
                 <div id="settings-content">
                     <div style="margin-bottom:24px">
-                        <h2 style="font-family:'Syne',sans-serif;font-size:20px;font-weight:700;color:var(--text-main);margin-bottom:4px"><span><i class="fi fi-rr-settings"></i></span> Admin Settings</h2>
+                        <h2 style="font-family:var(--font-display);font-size:20px;font-weight:700;color:var(--text-main);margin-bottom:4px"><span><i class="fi fi-rr-settings"></i></span> Admin Settings</h2>
                         <p style="color:var(--text-muted);font-size:13px">Accounts and, for the owner, who can access which project</p>
                     </div>
 
@@ -1072,7 +1268,7 @@
 
                     <div id="danger-card" class="settings-card settings-danger-card" style="display:none">
                         <h3 class="settings-card-title" style="color:var(--status-danger);margin-bottom:16px">⚠ Danger Zone</h3>
-                        <div class="settings-danger-row" style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-bottom:1px solid rgba(239,68,68,0.15)">
+                        <div class="settings-danger-row" style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-bottom:1px solid color-mix(in srgb, var(--status-danger) 15%, transparent)">
                             <div>
                                 <div style="font-size:14px;font-weight:600;color:var(--text-main)">Clear all tasks</div>
                                 <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Permanently delete every task in the workspace</div>
@@ -1098,7 +1294,7 @@
 <div id="task-modal" class="fixed inset-0 modal-bg flex items-center justify-center z-50 hidden">
     <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);width:100%;max-width:520px;border-radius:24px;overflow:hidden;margin:16px" class="shadow-2xl">
         <div style="padding:28px 28px 0;display:flex;align-items:center;justify-content:space-between">
-            <h2 style="font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:var(--text-main)" id="task-modal-title">New Task</h2>
+            <h2 style="font-family:var(--font-display);font-size:22px;font-weight:700;color:var(--text-main)" id="task-modal-title">New Task</h2>
             <button onclick="closeTaskModal()" style="background:var(--bg-element);border:1px solid var(--border-strong);color:var(--text-muted);border-radius:10px;padding:8px 12px;cursor:pointer;font-size:15px;line-height:1;transition:all 0.18s" onmouseover="this.style.borderColor='var(--brand)';this.style.color='var(--brand)'" onmouseout="this.style.borderColor='var(--border-strong)';this.style.color='var(--text-muted)'">✕</button>
         </div>
         <div style="padding:24px 28px 28px">
@@ -1154,10 +1350,10 @@
                 <label style="display:block;font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px">Due Date</label>
                 <input id="modal-due-date" type="date" class="tf-input">
             </div>
-            <p id="modal-error-msg" style="font-size:13px;color:var(--status-danger);background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:9px 14px;margin-bottom:14px;display:none"></p>
+            <p id="modal-error-msg" style="font-size:13px;color:var(--status-danger);background:color-mix(in srgb, var(--status-danger) 8%, transparent);border:1px solid color-mix(in srgb, var(--status-danger) 20%, transparent);border-radius:10px;padding:9px 14px;margin-bottom:14px;display:none"></p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
                 <button onclick="closeTaskModal()" style="background:var(--bg-element);border:1px solid var(--border-strong);color:var(--text-main);border-radius:14px;padding:13px;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.18s" onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='var(--bg-element)'">Cancel</button>
-                <button id="modal-submit-btn" onclick="handleModalSubmit()" style="background:var(--brand);color:white;border:none;border-radius:14px;padding:13px;font-size:14px;font-weight:600;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">Create Task</button>
+                <button id="modal-submit-btn" onclick="handleModalSubmit()" style="background:var(--brand-fill);color:white;border:none;border-radius:14px;padding:13px;font-size:14px;font-weight:600;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">Create Task</button>
             </div>
         </div>
     </div>
@@ -1167,11 +1363,11 @@
 <div id="danger-modal" class="fixed inset-0 modal-bg flex items-center justify-center z-50 hidden">
     <div style="background:var(--bg-surface);border:1px solid var(--border-subtle)" class="rounded-[20px] p-8 w-full max-w-[380px] mx-6">
         <div style="font-size:32px;margin-bottom:12px" id="danger-icon">⚠️</div>
-        <h3 style="font-family:'Syne',sans-serif;font-size:20px;font-weight:700;color:var(--text-main)" id="danger-title">Are you sure?</h3>
+        <h3 style="font-family:var(--font-display);font-size:20px;font-weight:700;color:var(--text-main)" id="danger-title">Are you sure?</h3>
         <p style="color:var(--text-muted);font-size:14px;margin-top:6px;margin-bottom:24px" id="danger-desc">This action cannot be undone.</p>
         <div class="flex gap-3">
             <button onclick="closeDangerModal()" style="flex:1;background:var(--bg-element);border:1px solid var(--border-strong);color:var(--text-main);border-radius:12px;padding:10px;font-size:14px;cursor:pointer;font-weight:500">Cancel</button>
-            <button id="danger-confirm-btn" style="flex:1;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:var(--status-danger);border-radius:12px;padding:10px;font-size:14px;cursor:pointer;font-weight:500">Confirm</button>
+            <button id="danger-confirm-btn" style="flex:1;background:color-mix(in srgb, var(--status-danger) 10%, transparent);border:1px solid color-mix(in srgb, var(--status-danger) 30%, transparent);color:var(--status-danger);border-radius:12px;padding:10px;font-size:14px;cursor:pointer;font-weight:500">Confirm</button>
         </div>
     </div>
 </div>
@@ -1187,7 +1383,7 @@
                     <button type="button" id="acct-avatar-remove" class="link-btn" onclick="removeAvatar()" hidden>Remove</button>
                     <input type="file" id="acct-avatar-file" accept="image/png,image/jpeg,image/webp" hidden onchange="onAvatarFileChosen(this)">
                 </div>
-                <h2 style="font-family:'Syne',sans-serif;font-size:20px;font-weight:700;color:var(--text-main);overflow-wrap:anywhere" id="acct-header-name">My Account</h2>
+                <h2 style="font-family:var(--font-display);font-size:20px;font-weight:700;color:var(--text-main);overflow-wrap:anywhere" id="acct-header-name">My Account</h2>
                 <p style="font-size:13px;color:var(--text-muted);margin-top:2px" id="acct-header-role">Member</p>
             </div>
             <button onclick="closeAccountModal()" style="background:var(--bg-element);border:1px solid var(--border-strong);color:var(--text-muted);border-radius:10px;padding:8px 12px;cursor:pointer;font-size:15px;line-height:1;transition:all 0.18s" onmouseover="this.style.borderColor='var(--brand)';this.style.color='var(--brand)'" onmouseout="this.style.borderColor='var(--border-strong)';this.style.color='var(--text-muted)'">✕</button>
@@ -1224,9 +1420,24 @@
                     </div>
                 </div>
                 <p id="acct-profile-msg" style="font-size:13px;margin-bottom:12px;display:none;padding:10px 14px;border-radius:10px"></p>
-                <button onclick="saveProfile()" style="background:var(--brand);color:white;border:none;border-radius:12px;padding:12px;width:100%;font-size:14px;font-weight:600;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity=.85" onmouseout="this.style.opacity=1">Save Profile</button>
+                <button onclick="saveProfile()" style="background:var(--brand-fill);color:white;border:none;border-radius:12px;padding:12px;width:100%;font-size:14px;font-weight:600;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity=.85" onmouseout="this.style.opacity=1">Save Profile</button>
             </div>
             <div id="acct-panel-security" style="display:none">
+                <div id="acct-connected" style="background:var(--bg-element);border:1px solid var(--border-strong);border-radius:12px;padding:14px 16px;margin-bottom:20px" hidden>
+                    <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px">Connected sign-in methods</div>
+                    <div id="acct-conn-google" class="acct-conn-row" hidden>
+                        <span class="acct-conn-name"><svg class="social-icon" width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg> Google</span>
+                        <span class="acct-conn-status" hidden>✓ Connected</span>
+                        <a class="settings-secondary-btn" href="/api/auth/google/start?intent=link" style="text-decoration:none">Connect</a>
+                    </div>
+                    <div id="acct-conn-apple" class="acct-conn-row" hidden>
+                        <span class="acct-conn-name"><svg class="social-icon" width="16" height="19" viewBox="0 0 814 1000" aria-hidden="true" focusable="false" fill="currentColor"><path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76.5 0-103.7 40.8-165.9 40.8s-105.6-57-155.5-127C46.7 790.7 0 663 0 541.8c0-194.4 126.4-297.5 250.8-297.5 66.1 0 121.2 43.4 162.7 43.4 39.5 0 101.1-46 176.3-46 28.5 0 130.9 2.6 198.3 99.2zm-234-181.5c31.1-36.9 53.1-88.1 53.1-139.3 0-7.1-.6-14.3-1.9-20.1-50.6 1.9-110.8 33.7-147.1 75.8-28.5 32.4-55.1 83.6-55.1 135.5 0 7.8 1.3 15.6 1.9 18.1 3.2.6 8.4 1.3 13.6 1.3 45.4 0 102.5-30.4 135.5-71.3z"/></svg> Apple</span>
+                        <span class="acct-conn-status" hidden>✓ Connected</span>
+                        <a class="settings-secondary-btn" href="/api/auth/apple/start?intent=link" style="text-decoration:none">Connect</a>
+                    </div>
+                    <p class="settings-muted" style="margin-top:8px;font-size:12px">Connect an account to also sign in with it. Accounts are only linked from here, while you are signed in.</p>
+                    <p id="acct-conn-msg" role="status" style="font-size:13px;margin-top:10px;display:none;padding:10px 14px;border-radius:10px"></p>
+                </div>
                 <div style="background:var(--bg-element);border:1px solid var(--border-strong);border-radius:12px;padding:16px;margin-bottom:20px">
                     <div style="font-size:13px;color:var(--text-muted);line-height:1.6">To change your password, enter your current password first, then set a new one.</div>
                 </div>
@@ -1256,7 +1467,7 @@
                     <input id="acct-confirm-pwd" type="password" class="tf-input" placeholder="Repeat new password...">
                 </div>
                 <p id="acct-security-msg" style="font-size:13px;margin-bottom:12px;display:none;padding:10px 14px;border-radius:10px"></p>
-                <button onclick="savePassword()" style="background:var(--brand);color:white;border:none;border-radius:12px;padding:12px;width:100%;font-size:14px;font-weight:600;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity=.85" onmouseout="this.style.opacity=1">Change Password</button>
+                <button onclick="savePassword()" style="background:var(--brand-fill);color:white;border:none;border-radius:12px;padding:12px;width:100%;font-size:14px;font-weight:600;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity=.85" onmouseout="this.style.opacity=1">Change Password</button>
             </div>
             <div id="acct-panel-preferences" style="display:none">
                 <div style="background:var(--bg-element);border:1px solid var(--border-strong);border-radius:12px;padding:16px;margin-bottom:12px">
@@ -1283,13 +1494,13 @@
                         </label>
                     </div>
                 </div>
-                <div style="background:rgba(239,68,68,0.04);border:1px solid rgba(239,68,68,0.2);border-radius:12px;padding:16px;margin-top:20px">
+                <div style="background:color-mix(in srgb, var(--status-danger) 4%, transparent);border:1px solid color-mix(in srgb, var(--status-danger) 20%, transparent);border-radius:12px;padding:16px;margin-top:20px">
                     <div style="display:flex;align-items:center;justify-content:space-between">
                         <div>
                             <div style="font-size:14px;font-weight:600;color:var(--status-danger)">Sign Out</div>
                             <div style="font-size:12px;color:var(--text-muted);margin-top:2px">End your current session</div>
                         </div>
-                        <button onclick="logout()" style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:var(--status-danger);border-radius:10px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s" onmouseover="this.style.background='rgba(239,68,68,0.2)'" onmouseout="this.style.background='rgba(239,68,68,0.1)'">Sign Out</button>
+                        <button onclick="logout()" style="background:color-mix(in srgb, var(--status-danger) 10%, transparent);border:1px solid color-mix(in srgb, var(--status-danger) 30%, transparent);color:var(--status-danger);border-radius:10px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s" onmouseover="this.style.background='color-mix(in srgb, var(--status-danger) 20%, transparent)'" onmouseout="this.style.background='color-mix(in srgb, var(--status-danger) 10%, transparent)'">Sign Out</button>
                     </div>
                 </div>
             </div>
@@ -1299,6 +1510,7 @@
 
 <script src="js/ui-core.js"></script>
 <script src="js/auth.js"></script>
+<script src="js/auth-providers.js"></script>
 <script src="js/api.js"></script>
 <script src="js/members-projects.js"></script>
 <script src="js/tasks.js"></script>

@@ -11,9 +11,14 @@ for (const key of Object.keys(process.env)) {
 }
 delete process.env.VERCEL;
 delete process.env.REQUIRE_REDIS;
-// Never send real email from tests, even if the developer's shell has a key.
-delete process.env.RESEND_API_KEY;
-delete process.env.RESEND_FROM_EMAIL;
+// Never send real email from tests, even if the developer's shell has SMTP credentials.
+for (const key of ['SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_APP_PASSWORD', 'FROM_EMAIL',
+    'SMTP_PASS', 'MAIL_FROM', 'RESEND_API_KEY', 'RESEND_FROM_EMAIL']) delete process.env[key];
+// Never talk to Cloudflare, Google or Apple with real keys either: tests that
+// cover them set fake values and mock every provider request.
+for (const key of Object.keys(process.env)) {
+    if (/^(TURNSTILE_|GOOGLE_CLIENT_|APPLE_)/.test(key)) delete process.env[key];
+}
 // The workspace Owner is whatever the test file chose (TEST_OWNER_EMAIL),
 // never the developer's own OWNER_EMAIL.
 process.env.OWNER_EMAIL = process.env.TEST_OWNER_EMAIL || '';

@@ -1,2 +1,2 @@
 // ─── Boot ─────────────────────────────────────────────────────────────────────
-checkAuth().then(openResetFromLink);
+checkAuth().then(openResetFromLink).then(handleAuthRedirectResult);

@@ -3,6 +3,7 @@ let currentUser = null;
 
 async function checkAuth() {
     initTheme();
+    await loadAuthConfig();
     try {
         const res = await fetch(`${API}/me`, { credentials: 'include' });
         const data = await res.json();
@@ -13,7 +14,7 @@ async function checkAuth() {
             showError(data.message || 'The server is having trouble right now. Please try again shortly.');
             return;
         }
-        if (data.authenticated) { currentUser = data.user; showApp(); }
+        if (data.authenticated) { currentUser = data.user; linkedProviders = data.linkedProviders || []; showApp(); }
         else if (data.reason && data.message) endSession(data.message); // deleted account, password reset
         else showLogin();
     } catch {
@@ -75,6 +76,7 @@ async function checkSessionStillValid() {
     }
     const before = currentUser;
     currentUser = data.user;
+    linkedProviders = data.linkedProviders || [];
     if (before.role !== data.user.role) await applyRoleChange();
     else if (before.name !== data.user.name || before.email !== data.user.email) updateUserUI();
 }
@@ -140,17 +142,19 @@ async function handleSignIn() {
     const password = (document.getElementById('signin-password')?.value || '');
     setAuthError('signin', '');
     if (!email || !password) { setAuthError('signin', 'Please enter your email and password.'); return; }
+    const captchaToken = getCaptchaToken('signin');
+    if (captchaToken === '') { setAuthError('signin', 'Please complete the human verification.'); return; }
     setAuthLoading('signin-btn', true);
     try {
         const res = await fetch(`${API}/login`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            credentials: 'include', body: JSON.stringify({ email, password })
+            credentials: 'include', body: JSON.stringify({ email, password, captchaToken })
         });
         const data = await res.json();
-        if (data.success) { currentUser = data.user; showApp(); }
+        if (data.success) { currentUser = data.user; await refreshLinkedProviders(); showApp(); }
         else setAuthError('signin', data.message || 'Invalid credentials.');
     } catch { setAuthError('signin', 'Cannot reach server. Is it running?'); }
-    finally { setAuthLoading('signin-btn', false); }
+    finally { setAuthLoading('signin-btn', false); resetCaptcha('signin'); }
 }
 
 async function handleSignUp() {
@@ -165,24 +169,36 @@ async function handleSignUp() {
     if (password.length < 6){ setAuthError('signup', 'Password must be at least 6 characters.'); return; }
     if (!sq)                { setAuthError('signup', 'Please choose a security question.'); return; }
     if (!sa)                { setAuthError('signup', 'Please answer your security question.'); return; }
+    const captchaToken = getCaptchaToken('signup');
+    if (captchaToken === '') { setAuthError('signup', 'Please complete the human verification.'); return; }
     setAuthLoading('signup-btn', true);
     try {
         const res = await fetch(`${API}/register`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             credentials: 'include',
-            body: JSON.stringify({ name, email, password, securityQuestion: sq, securityAnswer: sa })
+            body: JSON.stringify({ name, email, password, securityQuestion: sq, securityAnswer: sa, captchaToken })
         });
         const data = await res.json();
-        if (data.success) { currentUser = data.user; showApp(); }
+        if (data.success) { currentUser = data.user; linkedProviders = []; showApp(); }
         else setAuthError('signup', data.message || 'Registration failed.');
     } catch { setAuthError('signup', 'Cannot reach server. Is it running?'); }
-    finally { setAuthLoading('signup-btn', false); }
+    finally { setAuthLoading('signup-btn', false); resetCaptcha('signup'); }
+}
+
+/** Linked Google/Apple accounts come from /api/me (not part of the user object). */
+async function refreshLinkedProviders() {
+    try {
+        const res = await fetch(`${API}/me`, { credentials: 'include' });
+        const data = res.ok ? await res.json() : null;
+        linkedProviders = (data && data.linkedProviders) || [];
+    } catch { linkedProviders = []; }
 }
 
 async function logout() {
     await fetch(`${API}/logout`, { method: 'POST', credentials: 'include' });
     stopSessionWatch();
     currentUser = null;
+    linkedProviders = [];
     showLogin();
 }
 
@@ -364,8 +380,8 @@ async function submitNewPassword() {
         const signinErr = document.getElementById('signin-error');
         if (signinErr) {
             signinErr.textContent = '✓ Password reset. You have been signed out on all devices — sign in with your new password.';
-            signinErr.style.color = 'var(--status-done)'; signinErr.style.background = 'rgba(16,185,129,0.08)';
-            signinErr.style.border = '1px solid rgba(16,185,129,0.2)'; signinErr.style.display = 'block';
+            signinErr.style.color = 'var(--status-done)'; signinErr.style.background = 'color-mix(in srgb, var(--status-done) 8%, transparent)';
+            signinErr.style.border = '1px solid color-mix(in srgb, var(--status-done) 20%, transparent)'; signinErr.style.display = 'block';
             setTimeout(() => { signinErr.style.display = 'none'; }, 6000);
         }
         switchAuthTab('signin'); updateStrength('');
