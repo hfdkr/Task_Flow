@@ -11,8 +11,23 @@
 // private key are used only in server-to-server calls and never logged.
 
 const crypto = require('crypto');
-const jose = require('jose');
 const env = require('../config/env');
+
+// jose is ESM-only. require() of an ES module only works on newer Node
+// releases, and fails with ERR_REQUIRE_ESM elsewhere (as on Vercel), so it is
+// loaded with a dynamic import, which works from CommonJS on every supported
+// Node version. The promise is cached: the module is imported once per instance.
+let josePromise;
+
+function getJose() {
+    if (!josePromise) {
+        josePromise = import('jose').catch(err => {
+            josePromise = undefined; // allow a retry instead of caching the failure
+            throw err;
+        });
+    }
+    return josePromise;
+}
 const { normalizeEmail, isValidEmail } = require('../utils/sanitize');
 
 const HTTP_TIMEOUT_MS = 8000;
@@ -114,7 +129,8 @@ async function loadKeySet(url, fetchImpl, { force = false } = {}) {
     if (cached && age < JWKS_CACHE_MS && !(force && age > JWKS_MIN_REFRESH_MS)) return cached.keySet;
     const { res, body } = await fetchJson(url, {}, fetchImpl);
     if (!res.ok || !body || !Array.isArray(body.keys)) throw new OAuthError('failed', `JWKS fetch failed: HTTP ${res.status}`);
-    const keySet = jose.createLocalJWKSet(body);
+    const { createLocalJWKSet } = await getJose();
+    const keySet = createLocalJWKSet(body);
     jwksCache.set(url, { keySet, fetchedAt: Date.now() });
     return keySet;
 }
@@ -133,9 +149,10 @@ function keyResolver(url, fetchImpl) {
 
 // ─── Apple client secret: an ES256 JWT signed with the .p8 key ─────────────
 async function appleClientSecret(cfg) {
-    const key = await jose.importPKCS8(cfg.privateKey, 'ES256');
+    const { importPKCS8, SignJWT } = await getJose();
+    const key = await importPKCS8(cfg.privateKey, 'ES256');
     const now = Math.floor(Date.now() / 1000);
-    return new jose.SignJWT({})
+    return new SignJWT({})
         .setProtectedHeader({ alg: 'ES256', kid: cfg.keyId })
         .setIssuer(cfg.teamId)
         .setSubject(cfg.clientId)
@@ -199,10 +216,11 @@ async function completeAuthorization(provider, { code, codeVerifier, nonce, appl
     const def = PROVIDERS[provider];
     const cfg = providerConfig(provider);
     const idToken = await exchangeCode(provider, { code, codeVerifier }, fetchImpl);
+    const { jwtVerify } = await getJose();
 
     let payload;
     try {
-        ({ payload } = await jose.jwtVerify(idToken, keyResolver(def.jwksUrl, fetchImpl), {
+        ({ payload } = await jwtVerify(idToken, keyResolver(def.jwksUrl, fetchImpl), {
             issuer: def.issuers,
             audience: cfg.clientId,
             algorithms: def.algorithms,

@@ -24,7 +24,9 @@ process.env.APPLE_PRIVATE_KEY = applePem.replace(/\n/g, '\\n'); // as pasted int
 const { test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
-const jose = require('jose');
+// jose is ESM-only: load it the same way src/services/oauth.js does, so these
+// tests also run on Node versions without require() of ES modules.
+const loadJose = () => import('jose');
 
 // ─── Fake providers ──────────────────────────────────────────────────────────
 const ENDPOINTS = {
@@ -45,7 +47,8 @@ async function signIdToken(provider, claims, { key = providerKeys[provider].priv
     const now = Math.floor(Date.now() / 1000);
     const payload = { iss: ENDPOINTS[provider].iss, aud: ENDPOINTS[provider].aud, iat: now, exp: now + 300, ...claims };
     for (const k of Object.keys(payload)) if (payload[k] === undefined) delete payload[k];
-    return new jose.SignJWT(payload).setProtectedHeader({ alg: 'RS256', kid }).sign(key);
+    const { SignJWT } = await loadJose();
+    return new SignJWT(payload).setProtectedHeader({ alg: 'RS256', kid }).sign(key);
 }
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -358,7 +361,8 @@ test('Apple: new user with a private relay email; client secret is an ES256 JWT 
     assert.equal(stored.oauth.apple.privateRelay, true);
 
     const secret = tokenRequests[0].body.get('client_secret');
-    const { payload, protectedHeader } = await jose.jwtVerify(secret, appleSigningKey.publicKey, { audience: 'https://appleid.apple.com', issuer: APPLE_TEAM_ID });
+    const { jwtVerify } = await loadJose();
+    const { payload, protectedHeader } = await jwtVerify(secret, appleSigningKey.publicKey, { audience: 'https://appleid.apple.com', issuer: APPLE_TEAM_ID });
     assert.equal(protectedHeader.alg, 'ES256');
     assert.equal(protectedHeader.kid, APPLE_KEY_ID);
     assert.equal(payload.sub, APPLE_CLIENT_ID);
